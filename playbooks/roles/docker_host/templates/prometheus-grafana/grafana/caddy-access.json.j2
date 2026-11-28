@@ -263,7 +263,7 @@
                         "type": "loki",
                         "uid": "${datasource}"
                     },
-                    "expr": "count(sum by (host) (count_over_time({job=\"caddy_access\"}[$__range])))",
+                    "expr": "count(sum by (host) (count_over_time({job=\"caddy_access\"} | json [$__range])))",
                     "instant": true,
                     "queryType": "instant",
                     "refId": "A"
@@ -356,7 +356,7 @@
                         "type": "loki",
                         "uid": "${datasource}"
                     },
-                    "expr": "sum by (host) (count_over_time({job=\"caddy_access\"}[$__interval]))",
+                    "expr": "sum by (host) (count_over_time({job=\"caddy_access\"} | json [$__interval]))",
                     "queryType": "range",
                     "refId": "A"
                 }

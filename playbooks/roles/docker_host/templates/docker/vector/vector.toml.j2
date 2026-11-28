@@ -212,10 +212,11 @@ inputs = ["drop_unparseable"]
 # wants the base URL and appends /loki/api/v1/push itself.
 endpoint = "{{ loki_push_url | regex_replace('/loki/api/v1/push$', '') }}"
 # Static labels only: client_ip/host-as-label would explode Loki's index
-# cardinality. Everything dynamic stays in the JSON body.
+# cardinality. Everything dynamic stays in the JSON body. Deliberately no
+# `host` label: it would shadow the JSON request-host field in LogQL, which
+# the dashboard groups by to split traffic per subdomain.
 [sinks.loki.labels]
 job = "caddy_access"
-host = "{{ ansible_facts['hostname'] }}"
 forwarder = "vector"
 
 [sinks.loki.encoding]
