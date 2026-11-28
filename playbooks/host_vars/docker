@@ -178,12 +178,26 @@ services:
       icon: brand:caddy
       notes: >-
         Reverse proxy and TLS termination (config-as-code Caddyfile, DNS-01
-        via Porkbun, wildcard cert). Serves :80/:443; no admin UI.
+        via Porkbun, wildcard cert, CrowdSec bouncer). Serves :80/:443; no
+        admin UI.
     homepage:
       name: Caddy
       group: Tools
       icon: caddy.png
       description: Reverse proxy
+
+  - name: crowdsec
+    check: http
+    gatus_url: "http://crowdsec:8080/health" # no published port; container DNS
+    status: 200
+    canvas:
+      icon: shield
+      check: false
+      notes: >-
+        CrowdSec security engine + Local API on the Caddy host. Parses the
+        Caddy access log for probing/brute-force/CVE scenarios and serves ban
+        decisions to Caddy's bouncer. Enroll in the CrowdSec Console for the
+        hosted attack dashboard.
 
   - name: speedtest-tracker
     port: 8765
@@ -269,6 +283,30 @@ services:
       check: false
       notes: >-
         Ships this host's container logs to Loki on prometheus-grafana.
+
+  - name: vector
+    check: http
+    gatus_url: "http://vector:8683/health" # no published port; container DNS
+    status: 200
+    canvas:
+      label: vector (docker)
+      icon: upload
+      check: false
+      notes: >-
+        Tails Caddy's access log, enriches each request with MaxMind GeoLite2
+        city/ASN data and pushes to Loki — the source of the "Caddy access
+        logs" Grafana dashboard.
+
+  - name: geoipupdate
+    check: none
+    canvas:
+      label: geoipupdate (docker)
+      icon: globe
+      check: false
+      notes: >-
+        Refreshes the GeoLite2 city + ASN databases shared with Vector every
+        72 hours. No HTTP endpoint to check; Vector surfaces DB problems by
+        dropping geo fields.
 
   - name: registry
     check: http

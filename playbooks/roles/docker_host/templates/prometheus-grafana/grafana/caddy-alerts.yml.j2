@@ -1,0 +1,114 @@
+# {{ ansible_managed }}
+# Grafana-managed alert rules over the Vector-enriched Caddy access logs
+# (job="caddy_access"). Notifications fan out via the Alertmanager contact
+# point (contactpoints.yml), reusing the existing Signal/Telegram routing.
+# Thresholds are deliberately conservative - the point is catching probes
+# and floods, not every stray 404; tune by watching the "Caddy access logs"
+# dashboard for a few days.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: caddy_access
+    folder: Homelab
+    interval: 1m
+    rules:
+      - uid: caddy-error-spike
+        title: Caddy access - high error rate
+        condition: C
+        for: 5m
+        annotations:
+          summary: "{% raw %}{{ $labels.host }} returned {{ $value }} client errors in 5m{% endraw %}"
+          description: >-
+            Sustained 4xx/5xx burst against one site. Usually vulnerability
+            probing, an expired credential polling in a browser tab, or a
+            broken client - check the "Caddy access logs" dashboard filtered
+            to this host and look at the top client IPs.
+        labels:
+          source: grafana
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              datasource:
+                type: loki
+                uid: loki
+              expr: 'sum by (host) (count_over_time({job="caddy_access"} | json | status >= 400 [5m]))'
+              instant: true
+              queryType: instant
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 50
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+              datasource:
+                type: __expr__
+                uid: __expr__
+              # Input to the threshold check is the Loki query in refId A.
+              expression: A
+              type: threshold
+
+      - uid: caddy-ip-flood
+        title: Caddy access - single-IP request flood
+        condition: C
+        for: 5m
+        annotations:
+          summary: "{% raw %}{{ $labels.client_ip }} made {{ $value }} requests in 5m{% endraw %}"
+          description: >-
+            One client address is hammering the proxy. Caddy's rate_limit
+            zones only cover the credential endpoints, so this usually means
+            path scanning or aggressive crawling. Consider a CrowdSec
+            decision for the address.
+        labels:
+          source: grafana
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              datasource:
+                type: loki
+                uid: loki
+              expr: 'topk(5, sum by (client_ip) (count_over_time({job="caddy_access"} | json | client_ip != "" [5m])))'
+              instant: true
+              queryType: instant
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 500
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+              datasource:
+                type: __expr__
+                uid: __expr__
+              # Input to the threshold check is the Loki query in refId A.
+              expression: A
+              type: threshold

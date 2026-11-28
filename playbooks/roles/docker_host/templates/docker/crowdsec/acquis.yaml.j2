@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+# The Caddy access log (JSON, written by the (access_log) snippet in
+# Caddyfile.j2 and tailed by Vector for analytics). label type caddy selects
+# the parser from the crowdsecurity/caddy collection.
+filenames:
+  - /var/log/caddy/access.log
+labels:
+  type: caddy

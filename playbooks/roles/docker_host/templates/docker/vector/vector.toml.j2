@@ -1,0 +1,137 @@
+# {{ ansible_managed }}
+# Caddy access logs -> GeoIP enrichment -> Loki.
+# Tails the rotated access.log written by Caddy (the (access_log) snippet in
+# Caddyfile.j2), flattens Caddy's nested request object, enriches it with
+# MaxMind GeoLite2 city + ASN lookups, and pushes to Loki on the monitoring
+# host. The Grafana dashboard ("Caddy access logs") and its alert rules query
+# the job="caddy_access" stream this produces.
+#
+# The enrichment tables load their .mmdb files at startup; the geoipupdate
+# container populates the shared volume on first start, so Vector may fail
+# and restart a few times before the first download finishes. Docker's
+# restart policy converges this automatically.
+
+data_dir = "/var/lib/vector"
+
+# Health endpoint for Gatus (http://vector:8683/health).
+[api]
+enabled = true
+address = "0.0.0.0:8683"
+
+[sources.caddy_access]
+type = "file"
+include = ["/var/log/caddy/access.log"]
+# Replay the whole file on first start; later starts resume from the
+# checkpoint in data_dir, so rotation boundaries lose nothing already read.
+read_from = "beginning"
+
+# Enrichment tables are kept fresh by the geoipupdate container, which
+# refreshes the shared geoip-db volume every GEOIPUPDATE_FREQUENCY hours.
+# "geoip" only understands the City schema; the ASN database uses the
+# generic "mmdb" table type.
+[enrichment_tables.geoip_city]
+type = "geoip"
+path = "/geoip/GeoLite2-City.mmdb"
+
+[enrichment_tables.geoip_asn]
+type = "mmdb"
+path = "/geoip/GeoLite2-ASN.mmdb"
+
+# The file source hands each line over unparsed in `message`, so Caddy's
+# JSON object is parsed here instead (the file source has no JSON codec).
+[transforms.enrich]
+type = "remap"
+inputs = ["caddy_access"]
+source = '''
+# The file source hands each line over unparsed in `message`, so Caddy's
+# JSON object is parsed here instead (the file source has no JSON codec).
+parsed = parse_json(string(.message) ?? "") ?? {}
+. = merge!(., parsed)
+del(.message)
+
+# Flatten Caddy's nested request object to top-level fields. resp_headers is
+# dropped outright: it would add hundreds of mostly-empty fields to every
+# line in Loki.
+.user_agent = string(.request.headers."User-Agent"[0]) ?? string(.request.headers."user-agent"[0]) ?? ""
+# Caddy records the bare client address in request.client_ip; only when that
+# is absent do we fall back to remote_addr, which carries a ":port" suffix
+# (and brackets around IPv6) that must be stripped before GeoIP lookup.
+ip = string(.request.client_ip) ?? ""
+if ip == "" {
+    addr = string(.request.remote_addr) ?? ""
+    ip = if starts_with(addr, "[") {
+        replace(addr, r'^\[([^\]]+)\].*$', "${1}")
+    } else {
+        replace(addr, r'^(.*):\d+$', "${1}")
+    }
+}
+.client_ip = ip
+.host = string(.request.host) ?? ""
+.method = string(.request.method) ?? ""
+.uri = string(.request.uri) ?? ""
+.proto = string(.request.proto) ?? ""
+.status = int(.status) ?? 0
+.size = int(.size) ?? 0
+.duration_f = float(.duration) ?? 0.0
+.duration_ms = round(.duration_f * 1000)
+del(.duration_f)
+del(.request)
+del(.resp_headers)
+del(.file)
+del(.source_type)
+
+# Use Caddy's own request timestamp rather than Vector's read time, so
+# short-lived bursts land at the moment they actually happened.
+ts_f = float(.ts) ?? 0.0
+ts_ms = to_int(round(ts_f * 1000.0))
+if ts_ms > 0 {
+    .timestamp = from_unix_timestamp(ts_ms, unit: "milliseconds") ?? .timestamp
+}
+del(.ts)
+
+# GeoIP lookups are fallible on purpose: private and reserved addresses
+# (LAN clients, the router itself) are not in GeoLite2, and those events
+# simply pass through without geo fields. Lookups that succeed but lack a
+# detail (city-level data is sparse for some ranges) leave that field null.
+if is_string(.client_ip) && .client_ip != "" {
+    city, city_err = get_enrichment_table_record("geoip_city", { "ip": .client_ip })
+    if city_err == null {
+        # The geoip table returns a flat record (city_name, country_code, ...).
+        .country_code = city.country_code
+        .country = city.country_name
+        .city = city.city_name
+        .latitude = city.latitude
+        .longitude = city.longitude
+    }
+    # The ASN database needs the generic mmdb table type; its records keep
+    # the MaxMind schema (autonomous_system_number / _organization).
+    asn, asn_err = get_enrichment_table_record("geoip_asn", { "ip": .client_ip })
+    if asn_err == null {
+        .asn = asn.autonomous_system_number
+        .asn_org = asn.autonomous_system_organization
+    }
+}
+'''
+
+# Lines that were not valid JSON (Caddy writes these only when something is
+# wrong) would otherwise land in Loki as all-zero junk; drop them.
+[transforms.drop_unparseable]
+type = "filter"
+inputs = ["enrich"]
+condition = '.uri != ""'
+
+[sinks.loki]
+type = "loki"
+inputs = ["drop_unparseable"]
+# loki_push_url is the full push path (promtail/daemon.json style); Vector
+# wants the base URL and appends /loki/api/v1/push itself.
+endpoint = "{{ loki_push_url | regex_replace('/loki/api/v1/push$', '') }}"
+# Static labels only: client_ip/host-as-label would explode Loki's index
+# cardinality. Everything dynamic stays in the JSON body.
+[sinks.loki.labels]
+job = "caddy_access"
+host = "{{ ansible_facts['hostname'] }}"
+forwarder = "vector"
+
+[sinks.loki.encoding]
+codec = "json"

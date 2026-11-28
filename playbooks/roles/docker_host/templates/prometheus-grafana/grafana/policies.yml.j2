@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Notification policy: route everything to the Alertmanager contact point.
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: alertmanager

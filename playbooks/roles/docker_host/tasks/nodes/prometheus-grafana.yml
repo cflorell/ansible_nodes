@@ -40,6 +40,38 @@
     mode: "0644"
   notify: recreate docker stack
 
+# Loki as code (stable uid for alert rules), the Caddy access-log dashboard,
+# and the alert rules + Alertmanager contact point. Mounted individually into
+# /etc/grafana/provisioning/<type>/ by the compose template - the dashboards
+# mount above maps the whole grafana-provisioning dir onto .../dashboards, so
+# these files live next to it on disk but separate in the container.
+- name: docker_host | node-prometheus-grafana | Move Grafana provisioning files
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/{{ ansible_facts['user_id'] }}/grafana-provisioning/{{ item.dest }}"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0644"
+  loop:
+    - src: prometheus-grafana/grafana/datasources.yml.j2
+      dest: datasources.yml
+    - src: prometheus-grafana/grafana/caddy-alerts.yml.j2
+      dest: alerting.yml
+    - src: prometheus-grafana/grafana/contactpoints.yml.j2
+      dest: contactpoints.yml
+    - src: prometheus-grafana/grafana/policies.yml.j2
+      dest: policies.yml
+  notify: recreate docker stack
+
+- name: docker_host | node-prometheus-grafana | Move the Caddy access-log dashboard
+  ansible.builtin.template:
+    src: prometheus-grafana/grafana/caddy-access.json.j2
+    dest: "/{{ ansible_facts['user_id'] }}/grafana-provisioning/homelab/caddy-access.json"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0644"
+  notify: recreate docker stack
+
 # The GPU/inference dashboard is no longer shipped with the stack. Delete the
 # copy a previous run provisioned so it disappears from Grafana too; template
 # tasks do not remove files whose source has been deleted.

@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# Contact point forwarding Grafana-managed alerts to the stack's Prometheus
+# Alertmanager, which already routes to Signal + Telegram. Without this the
+# alert rules below would fire into the void (Grafana has no other receiver).
+# Uses the `receivers` list schema: the legacy flat `type`/`settings` layout
+# is no longer provisioned by Grafana, and a missing receiver here makes the
+# notification-policies provisioning fail, which crashes Grafana at startup.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: alertmanager
+    receivers:
+      - uid: alertmanager
+        type: prometheus-alertmanager
+        settings:
+          url: http://alertmanager:9093

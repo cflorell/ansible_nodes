@@ -3,6 +3,20 @@
     # chain is not known to Caddy and has to be stated. Ahead of the auth
     # directives, so a flood is rejected before any credential is checked.
     order rate_limit before basicauth
+    # crowdsec likewise. Ahead of rate_limit, so an IP carrying a ban decision
+    # is rejected before it consumes any rate-limit budget or touches auth.
+    order crowdsec before rate_limit
+
+    # Blocks requests from IPs with a ban decision in the CrowdSec Local API
+    # (the crowdsec container on this host, which also feeds this same
+    # decision table from the access log Caddy writes). Unreachable LAPI is
+    # not fatal: the bouncer then lets requests through and keeps retrying,
+    # so the proxy keeps serving if CrowdSec is down.
+    crowdsec {
+        api_url http://crowdsec:8080/
+        api_key {{ crowdsec_bouncer_key }}
+        ticker_interval 60s
+    }
 }
 
 # Access logging shared by every WAN-facing site below. One JSON line per
@@ -34,6 +48,8 @@
 
     @{{ site.host }} host {{ site.host }}.{{ porkbun_domain }}
     handle @{{ site.host }} {
+        crowdsec
+
 {% if site.forward_auth | default(false) %}
         # Authentik forward auth via the embedded outpost. The callback path
         # must reach the outpost directly and unauthenticated; everything else
@@ -82,5 +98,6 @@
 
 {{ caddy_duckdns_host }} {
     import access_log
+    crowdsec
     reverse_proxy {{ caddy_upstream_homeassistant }}
 }

@@ -464,6 +464,60 @@ Keeping one hostname for both sides matters beyond convenience: an OIDC issuer
 is compared as a string, so an internal client configured with a different URL
 than the browser uses would be rejected even when both reach the same server.
 
+## WAN access logging (Caddy → Vector → Grafana)
+
+Every request to a `*.<porkbun_domain>` site is logged and turned into
+analytics, without any per-service integration:
+
+1. **Caddy** writes one JSON line per request to `caddy/logs/access.log` on the
+   docker host (the `(access_log)` snippet in `Caddyfile.j2`; 50 MiB rotation,
+   10 files kept).
+2. **Vector** (docker host) tails that file, flattens the request fields,
+   enriches them with MaxMind GeoLite2 city/ASN lookups and pushes the result
+   to Loki as the `job="caddy_access"` stream.
+3. **geoipupdate** (docker host) refreshes the GeoLite2 databases in the
+   shared `geoip-db` volume every 72 hours; Vector picks up a refreshed DB at
+   its next restart. Needs `maxmind_account_id` / `maxmind_license_key` in the
+   secrets (free signup at maxmind.com).
+4. **Grafana** (prometheus-grafana host) provisions the "Caddy access logs"
+   dashboard (hits per site, top client IPs with country/network owner,
+   geomap, status codes, latency, user agents) and two alert rules —
+   "high error rate" and "single-IP request flood" — that route through the
+   same Alertmanager → Signal/Telegram path as the Prometheus alerts.
+
+The Loki datasource and alert rules are provisioned as code with a stable
+`loki` uid (`grafana/datasources.yml.j2`, `grafana/caddy-alerts.yml.j2`).
+A Loki datasource added by hand in the UI duplicates the provisioned one and
+can be deleted. Alert thresholds live in `caddy-alerts.yml.j2`; tune them
+after a few days of watching the dashboard.
+
+## CrowdSec at the proxy (docker host)
+
+The OPNsense plugin (agent + firewall bouncer, configured in the router GUI)
+only sees what the firewall sees. The docker host runs its own CrowdSec that
+works at the HTTP layer:
+
+- **`crowdsec` container**: security engine + Local API. Tails Caddy's access
+  log (`crowdsec/config/acquis.yaml`, label type `caddy`) and evaluates the
+  `crowdsecurity/caddy`, `crowdsecurity/http-cve` and `crowdsecurity/whitelists`
+  collections — brute force, path probing, vulnerability scanning. The
+  whitelists collection keeps RFC1918 addresses out of the decision table so
+  LAN devices can never ban themselves.
+- **Caddy bouncer** (crowdsec module in the custom build): checks every
+  request's client IP against the Local API and returns 403 for banned IPs,
+  ahead of rate limiting and auth. `BOUNCER_KEY_caddy` in the crowdsec
+  container's env auto-registers the bouncer with the key from
+  `crowdsec_bouncer_key` in the secrets. If the Local API is unreachable the
+  bouncer fails open (requests pass, retries continue).
+- **Console enrollment** (optional, free): create an enrollment key at
+  app.crowdsec.net and run `docker exec crowdsec cscli console enroll <key>`
+  on the docker host, and enroll the OPNsense agent from its plugin page for
+  a combined web dashboard of alerts, scenarios and blocked-IP geography.
+
+Useful checks on the docker host: `docker exec crowdsec cscli decisions list`,
+`cscli bouncers list` (the caddy bouncer should show "validated" after Caddy
+starts), and `cscli alerts list`.
+
 ## Immich sharing
 
 Immich has no read-only account role. A viewer account is approximated with

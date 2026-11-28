@@ -44,8 +44,13 @@ services:
       # Dashboards as code. The datasource is left alone: dashboards bind to it
       # through a `datasource` template variable, so the existing hand-made
       # Prometheus datasource keeps working and is not duplicated by a second,
-      # provisioned one.
+      # provisioned one. (A Loki datasource IS provisioned as code, with a
+      # stable uid, so alert rules can reference it - see datasources.yml.j2.)
       - ./grafana-provisioning:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana-provisioning/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./grafana-provisioning/alerting.yml:/etc/grafana/provisioning/alerting/alerting.yml:ro
+      - ./grafana-provisioning/contactpoints.yml:/etc/grafana/provisioning/alerting/contactpoints.yml:ro
+      - ./grafana-provisioning/policies.yml:/etc/grafana/provisioning/alerting/policies.yml:ro
     restart: unless-stopped
 
   loki:

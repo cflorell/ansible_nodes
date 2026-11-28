@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Loki as code so the provisioned alert rules can reference it by a stable
+# uid. The hand-made Prometheus datasource is left alone (see the grafana
+# volume comment in docker-compose.yml.j2); if a hand-made Loki datasource
+# already exists it can be deleted in the UI once this one shows up.
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: false

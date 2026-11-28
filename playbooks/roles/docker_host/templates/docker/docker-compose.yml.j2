@@ -90,6 +90,63 @@ services:
           # with the host for Vector/CrowdSec to tail.
           - ./caddy/logs:/var/log/caddy
 
+  geoipupdate:
+      # Refreshes the MaxMind GeoLite2 city + ASN databases backing Vector's
+      # enrichment tables. Needs maxmind_account_id/maxmind_license_key (free
+      # GeoLite2 signup) in secrets.sops.yaml. Downloads on start, then sleeps
+      # between refreshes; Vector picks up a refreshed DB at its next restart.
+      image: maxmindinc/geoipupdate:v7.1.1
+      container_name: geoipupdate
+      environment:
+          - GEOIPUPDATE_ACCOUNT_ID={{ maxmind_account_id }}
+          - GEOIPUPDATE_LICENSE_KEY={{ maxmind_license_key }}
+          - GEOIPUPDATE_EDITION_IDS=GeoLite2-City GeoLite2-ASN
+          - GEOIPUPDATE_FREQUENCY=72
+      volumes:
+          - geoip-db:/usr/share/GeoIP
+      restart: unless-stopped
+
+  vector:
+      # Caddy access logs -> GeoIP enrichment -> Loki; see vector/vector.toml.j2
+      # for the pipeline. On the very first start the mmdb databases do not
+      # exist yet (geoipupdate is still downloading), so Vector exits and
+      # Docker's restart policy retries until the volume is populated.
+      image: timberio/vector:0.59.0-alpine
+      container_name: vector
+      user: root
+      depends_on:
+          - geoipupdate
+      volumes:
+          - ./caddy/logs:/var/log/caddy:ro
+          - ./vector/vector.toml:/etc/vector/vector.toml:ro
+          - geoip-db:/geoip:ro
+      command: ["--config", "/etc/vector/vector.toml"]
+      restart: unless-stopped
+
+  crowdsec:
+      # Security engine + Local API. Parses the Caddy access log (acquis.yaml
+      # in the config dir) with the caddy + http-cve collections and serves
+      # ban decisions to Caddy's crowdsec bouncer (BOUNCER_KEY_caddy
+      # auto-registers the key the Caddyfile authenticates with). The
+      # crowdsecurity/whitelists parser (a hub parser, not a collection)
+      # keeps private-range addresses (LAN clients) from ever receiving
+      # decisions, so own devices cannot ban themselves. Config and the
+      # sqlite DB persist in ./crowdsec; the image populates the config dir
+      # on first start. user: root - the image's default user cannot write
+      # the Ansible-owned volumes.
+      image: crowdsecurity/crowdsec:v1.8.2
+      container_name: crowdsec
+      user: root
+      environment:
+          - COLLECTIONS=crowdsecurity/caddy crowdsecurity/http-cve
+          - PARSERS=crowdsecurity/whitelists
+          - BOUNCER_KEY_caddy={{ crowdsec_bouncer_key }}
+      volumes:
+          - ./crowdsec/config:/etc/crowdsec
+          - ./crowdsec/data:/var/lib/crowdsec/data
+          - ./caddy/logs:/var/log/caddy:ro
+      restart: unless-stopped
+
   registry:
       image: registry:3.1.2
       container_name: registry
@@ -192,3 +249,6 @@ services:
 networks:
   homelable:
     driver: bridge
+
+volumes:
+  geoip-db:
