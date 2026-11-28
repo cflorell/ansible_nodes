@@ -17,13 +17,22 @@ groups:
         title: Caddy access - high error rate
         condition: C
         for: 5m
+        # No 4xx/5xx in the window means the instant query returns no series
+        # at all; without this the rule flaps through MissingSeries and a
+        # separate DatasourceNoData alert every time errors briefly stop.
+        noDataState: OK
+        execErrState: OK
+        # Error bursts are often intermittent; hold the firing state through
+        # short gaps instead of firing/resolving in rapid alternation.
+        keepFiringFor: 5m
         annotations:
-          summary: "{% raw %}{{ $labels.host }} returned {{ $value }} client errors in 5m{% endraw %}"
+          summary: "{% raw %}{{ $labels.host }} returned {{ $value }} WAN client errors in 5m{% endraw %}"
           description: >-
-            Sustained 4xx/5xx burst against one site. Usually vulnerability
-            probing, an expired credential polling in a browser tab, or a
-            broken client - check the "Caddy access logs" dashboard filtered
-            to this host and look at the top client IPs.
+            Sustained 4xx/5xx burst against one site from outside the LAN
+            (private ranges are filtered out of the query). Usually
+            vulnerability probing or a broken client with an expired
+            credential - check the "Caddy access logs" dashboard filtered to
+            this host and look at the top client IPs.
         labels:
           source: grafana
         data:
@@ -36,7 +45,10 @@ groups:
               datasource:
                 type: loki
                 uid: loki
-              expr: 'sum by (host) (count_over_time({job="caddy_access"} | json | status >= 400 [5m]))'
+              # LAN clients excluded: auth sites legitimately emit 401s from
+              # own devices (expired sessions, app re-logins) at rates that
+              # would otherwise false-positive.
+              expr: 'sum by (host) (count_over_time({job="caddy_access"} | json | status >= 400 and client_ip !~ "^(192\.168|10|127|172\.(1[6-9]|2[0-9]|3[01]))\." [5m]))'
               instant: true
               queryType: instant
               refId: A
@@ -46,7 +58,7 @@ groups:
               conditions:
                 - evaluator:
                     params:
-                      - 50
+                      - 100
                     type: gt
                   operator:
                     type: and
@@ -67,13 +79,18 @@ groups:
         title: Caddy access - single-IP request flood
         condition: C
         for: 5m
+        # Zero traffic makes the topk() query return no series; treat that as
+        # OK instead of flapping through MissingSeries/NoData alerts.
+        noDataState: OK
+        execErrState: OK
+        keepFiringFor: 5m
         annotations:
           summary: "{% raw %}{{ $labels.client_ip }} made {{ $value }} requests in 5m{% endraw %}"
           description: >-
-            One client address is hammering the proxy. Caddy's rate_limit
-            zones only cover the credential endpoints, so this usually means
-            path scanning or aggressive crawling. Consider a CrowdSec
-            decision for the address.
+            One external client address is hammering the proxy (LAN clients
+            are filtered out of the query; Caddy's rate_limit zones still
+            cover those). This usually means path scanning or aggressive
+            crawling. Consider a CrowdSec decision for the address.
         labels:
           source: grafana
         data:
@@ -86,7 +103,7 @@ groups:
               datasource:
                 type: loki
                 uid: loki
-              expr: 'topk(5, sum by (client_ip) (count_over_time({job="caddy_access"} | json | client_ip != "" [5m])))'
+              expr: 'topk(5, sum by (client_ip) (count_over_time({job="caddy_access"} | json | client_ip !~ "^(192\.168|10|127|172\.(1[6-9]|2[0-9]|3[01]))\." [5m])))'
               instant: true
               queryType: instant
               refId: A

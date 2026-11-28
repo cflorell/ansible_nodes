@@ -215,17 +215,19 @@ groups:
             crowdsec container on the docker host (docker logs crowdsec).
 
       - alert: CrowdSecCommunityFeedStale
-        expr: time() - cs_capi_last_pull_timestamp > 86400
+        expr: cs_capi_last_pull_timestamp == 0 or time() - cs_capi_last_pull_timestamp > 86400
         for: 30m
         labels:
           severity: warning
         annotations:
-          summary: "CrowdSec has not pulled community decisions in over 24h"
+          summary: "CrowdSec has never pulled community decisions, or the last pull is over 24h old"
           description: >-
-            CrowdSec on {{ $labels.instance }} last pulled the community
-            blocklist stream {{ $value | printf "%.0f" }} seconds ago. Without
-            it only locally-detected decisions apply; check the container's
-            outbound connectivity to capi.mycrowdsec.com.
+            CrowdSec on {{ $labels.instance }} has no fresh community
+            blocklist (timestamp is {{ $value | printf "%.0f" }} - zero means
+            never pulled). Without it only locally-detected decisions apply;
+            from the docker host run `docker exec crowdsec cscli capi status`
+            and check the crowdsec container logs - a DNS blocker catching
+            capi.mycrowdsec.com is a common cause.
 
       # Excludes workstation=true targets: those are personal machines that
       # are expected to be off much of the time.
