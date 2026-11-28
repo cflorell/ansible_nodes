@@ -86,6 +86,9 @@ services:
           - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
           - ./caddy/data:/data
           - ./caddy/config:/config
+          # Access logs written by the Caddyfile's (access_log) snippet, shared
+          # with the host for Vector/CrowdSec to tail.
+          - ./caddy/logs:/var/log/caddy
 
   registry:
       image: registry:3.1.2

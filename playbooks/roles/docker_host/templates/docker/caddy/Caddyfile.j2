@@ -5,7 +5,25 @@
     order rate_limit before basicauth
 }
 
+# Access logging shared by every WAN-facing site below. One JSON line per
+# request: client address, target host, method, path, status, user agent,
+# duration and bytes. The `host` field separates traffic per subdomain at
+# query time, so a single rotated file covers the wildcard and the legacy
+# DuckDNS host alike. Consumed on the host by log shipping (Vector with GeoIP)
+# and CrowdSec, both of which expect a plain file path.
+(access_log) {
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 50MiB
+            roll_keep 10
+            roll_keep_for 720h
+        }
+        format json
+    }
+}
+
 *.{{ porkbun_domain }} {
+    import access_log
     tls {
         dns porkbun {
             api_key {{ porkbun_api_key }}
@@ -63,5 +81,6 @@
 }
 
 {{ caddy_duckdns_host }} {
+    import access_log
     reverse_proxy {{ caddy_upstream_homeassistant }}
 }
