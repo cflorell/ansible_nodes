@@ -25,6 +25,13 @@ include = ["/var/log/caddy/access.log"]
 # checkpoint in data_dir, so rotation boundaries lose nothing already read.
 read_from = "beginning"
 
+[sources.crowdsec_alerts]
+type = "file"
+include = ["/var/lib/crowdsec-alerts/alerts.json"]
+# CrowdSec's file notification appends one NDJSON line per alert; replay on
+# first start is fine (small file), later starts resume from the checkpoint.
+read_from = "beginning"
+
 # Enrichment tables are kept fresh by the geoipupdate container, which
 # refreshes the shared geoip-db volume every GEOIPUPDATE_FREQUENCY hours.
 # "geoip" only understands the City schema; the ASN database uses the
@@ -119,6 +126,84 @@ if is_string(.client_ip) && .client_ip != "" {
 type = "filter"
 inputs = ["enrich"]
 condition = '.uri != ""'
+
+# Alerts from CrowdSec's file notification (one NDJSON line per alert, see
+# notifications/loki-file.yaml). Flattened to the fields that matter for the
+# dashboard: scenario, attacker IP (GeoIP-enriched like the access log), the
+# decision and how many events backed it.
+[transforms.enrich_alerts]
+type = "remap"
+inputs = ["crowdsec_alerts"]
+source = '''
+parsed = parse_json(string(.message) ?? "") ?? {}
+. = merge!(., parsed)
+del(.message)
+alert_obj = object(.alert) ?? {}
+. = merge!(., alert_obj)
+del(.alert)
+
+.scenario = string(.scenario) ?? ""
+.kind = string(.kind) ?? ""
+.machine = string(.machine_id) ?? ""
+.events_count = int(.events_count) ?? 0
+# source.value carries the attacker address for IP-scope alerts.
+.source_ip = string(.source.value) ?? ""
+.decision_type = string(.decisions[0].type) ?? ""
+.decision_value = string(.decisions[0].value) ?? ""
+.decision_duration = string(.decisions[0].duration) ?? ""
+# events can hold every triggering request - heavy and already reflected in
+# events_count - and the raw objects only add noise to Loki.
+del(.events)
+del(.decisions)
+del(.source)
+del(.remediation_ids)
+del(.machine_id)
+
+# Use the alert's own stop timestamp instead of Vector's read time.
+ts = parse_timestamp(string(.stop_at) ?? "", format: "%+") ?? null
+if ts != null {
+    .timestamp = ts
+}
+del(.stop_at)
+del(.start_at)
+del(.created_at)
+
+# Same GeoLite2 city + ASN lookups as the access log, applied to the
+# attacker address (private/reserved addresses stay without geo fields).
+if is_string(.source_ip) && .source_ip != "" {
+    city, city_err = get_enrichment_table_record("geoip_city", { "ip": .source_ip })
+    if city_err == null {
+        .country_code = city.country_code
+        .country = city.country_name
+        .city = city.city_name
+        .latitude = city.latitude
+        .longitude = city.longitude
+    }
+    asn, asn_err = get_enrichment_table_record("geoip_asn", { "ip": .source_ip })
+    if asn_err == null {
+        .asn = asn.autonomous_system_number
+        .asn_org = asn.autonomous_system_organization
+    }
+}
+'''
+
+[transforms.drop_unparseable_alerts]
+type = "filter"
+inputs = ["enrich_alerts"]
+condition = '.scenario != ""'
+
+[sinks.loki_crowdsec]
+type = "loki"
+inputs = ["drop_unparseable_alerts"]
+endpoint = "{{ loki_push_url | regex_replace('/loki/api/v1/push$', '') }}"
+
+[sinks.loki_crowdsec.labels]
+job = "crowdsec_alerts"
+host = "{{ ansible_facts['hostname'] }}"
+forwarder = "vector"
+
+[sinks.loki_crowdsec.encoding]
+codec = "json"
 
 [sinks.loki]
 type = "loki"

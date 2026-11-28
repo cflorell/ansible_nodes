@@ -499,16 +499,28 @@ works at the HTTP layer:
 
 - **`crowdsec` container**: security engine + Local API. Tails Caddy's access
   log (`crowdsec/config/acquis.yaml`, label type `caddy`) and evaluates the
-  `crowdsecurity/caddy`, `crowdsecurity/http-cve` and `crowdsecurity/whitelists`
-  collections — brute force, path probing, vulnerability scanning. The
-  whitelists collection keeps RFC1918 addresses out of the decision table so
-  LAN devices can never ban themselves.
+  `crowdsecurity/caddy`, `crowdsecurity/http-cve` collections and the
+  `crowdsecurity/whitelists` parser — brute force, path probing, vulnerability
+  scanning. The whitelist parser keeps RFC1918 addresses out of the decision
+  table so LAN devices can never ban themselves.
 - **Caddy bouncer** (crowdsec module in the custom build): checks every
   request's client IP against the Local API and returns 403 for banned IPs,
   ahead of rate limiting and auth. `BOUNCER_KEY_caddy` in the crowdsec
   container's env auto-registers the bouncer with the key from
   `crowdsec_bouncer_key` in the secrets. If the Local API is unreachable the
   bouncer fails open (requests pass, retries continue).
+- **CrowdSec in Grafana**: alerts also go through the file notification plugin
+  (`crowdsec/config/notifications/loki-file.yaml`, wired in via
+  `profiles.yaml`) to an NDJSON dump under `crowdsec/alerts/`, which Vector
+  ships to Loki as `job="crowdsec_alerts"`. Blocked requests are annotated in
+  the access log itself (`blocked_by` / `blocked_remediation`, null when
+  passed). Prometheus scrapes CrowdSec's metrics on :6060 (pipeline health —
+  lines read/parsed, buckets, community-feed freshness; it does not export
+  alert or decision counters). The provisioned "CrowdSec" dashboard shows
+  alerts by scenario, attacker IPs on a map, blocked requests, and pipeline
+  health; the "Caddy access logs" dashboard shows the blocked-request hits.
+  Note the alert dump directory is chowned to nobody (65534): notification
+  plugins run as that user even when the container runs as root.
 - **Console enrollment** (optional, free): create an enrollment key at
   app.crowdsec.net and run `docker exec crowdsec cscli console enroll <key>`
   on the docker host, and enroll the OPNsense agent from its plugin page for

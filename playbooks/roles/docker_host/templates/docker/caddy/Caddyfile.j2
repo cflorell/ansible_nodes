@@ -36,6 +36,17 @@
     }
 }
 
+# CrowdSec enforcement for every WAN-facing site. Blocks IPs carrying a ban
+# decision (checked against the Local API on the crowdsec container, ahead of
+# rate limiting and auth), and records in the access log which component
+# blocked the request - null when the request passed, so blocked requests are
+# queryable in Loki alongside the rest of the analytics.
+(bouncer) {
+    crowdsec
+    log_append blocked_by {http.vars.crowdsec.module}
+    log_append blocked_remediation {http.vars.crowdsec.remediation}
+}
+
 *.{{ porkbun_domain }} {
     import access_log
     tls {
@@ -48,7 +59,7 @@
 
     @{{ site.host }} host {{ site.host }}.{{ porkbun_domain }}
     handle @{{ site.host }} {
-        crowdsec
+        import bouncer
 
 {% if site.forward_auth | default(false) %}
         # Authentik forward auth via the embedded outpost. The callback path
@@ -98,6 +109,6 @@
 
 {{ caddy_duckdns_host }} {
     import access_log
-    crowdsec
+    import bouncer
     reverse_proxy {{ caddy_upstream_homeassistant }}
 }

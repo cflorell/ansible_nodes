@@ -118,6 +118,7 @@ services:
           - geoipupdate
       volumes:
           - ./caddy/logs:/var/log/caddy:ro
+          - ./crowdsec/alerts:/var/lib/crowdsec-alerts:ro
           - ./vector/vector.toml:/etc/vector/vector.toml:ro
           - geoip-db:/geoip:ro
       command: ["--config", "/etc/vector/vector.toml"]
@@ -137,6 +138,10 @@ services:
       image: crowdsecurity/crowdsec:v1.8.2
       container_name: crowdsec
       user: root
+      ports:
+          # Prometheus metrics (pipeline health; no alert/decision counters).
+          # Scraped by Prometheus on the monitoring host.
+          - '6060:6060'
       environment:
           - COLLECTIONS=crowdsecurity/caddy crowdsecurity/http-cve
           - PARSERS=crowdsecurity/whitelists
@@ -145,6 +150,10 @@ services:
           - ./crowdsec/config:/etc/crowdsec
           - ./crowdsec/data:/var/lib/crowdsec/data
           - ./caddy/logs:/var/log/caddy:ro
+          # Alert dump written by the file notification plugin. The plugin
+          # child process runs as nobody (65534), so the task chowns this
+          # directory to that user; Vector tails the dump into Loki.
+          - ./crowdsec/alerts:/var/lib/crowdsec-alerts
       restart: unless-stopped
 
   registry:

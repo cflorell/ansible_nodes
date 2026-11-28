@@ -15,6 +15,7 @@
     - caddy/logs
     - crowdsec/config
     - crowdsec/data
+    - crowdsec/alerts
     - vector
     - promtail
     - WatchYourLAN
@@ -118,6 +119,37 @@
     mode: "0600"
   notify: recreate docker stack
 
+# CrowdSec's notification plugin child processes run as user nobody (65534),
+# even when the container itself runs as root, so the alert-dump directory it
+# writes must be owned by that user. Vector reads the dump as root.
+- name: docker_host | node-docker | Own crowdsec alert dump directory for the plugin user
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/crowdsec/alerts"
+    state: directory
+    owner: "65534"
+    group: "65534"
+    mode: "0755"
+
+# Writes into the mounted config dir alongside the self-populated defaults:
+# the acquis picks up the Caddy log, the profile wires the file notification
+# in (the image default has notifications commented out) and the notification
+# itself defines the dump Vector tails.
+- name: docker_host | node-docker | Move crowdsec acquisition, profile and notification config
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/{{ ansible_facts['user_id'] }}/crowdsec/config/{{ item.dest }}"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+  loop:
+    - src: docker/crowdsec/acquis.yaml.j2
+      dest: acquis.yaml
+    - src: docker/crowdsec/profiles.yaml.j2
+      dest: profiles.yaml
+    - src: docker/crowdsec/notifications/loki-file.yaml.j2
+      dest: notifications/loki-file.yaml
+  notify: recreate docker stack
+
 # Caddy is a custom xcaddy build (porkbun DNS, rate limiting), so only a binary
 # carrying those modules can judge the Caddyfile. Building first means a config
 # using a newly added module is checked against an image that has it, rather
@@ -147,15 +179,6 @@
     chdir: "/{{ ansible_facts['user_id'] }}/"
   register: caddy_validate
   changed_when: false
-
-- name: docker_host | node-docker | Move crowdsec acquis.yml
-  ansible.builtin.template:
-    src: "docker/crowdsec/acquis.yaml.j2"
-    dest: "/{{ ansible_facts['user_id'] }}/crowdsec/config/acquis.yaml"
-    owner: "{{ ansible_facts['user_id'] }}"
-    group: "{{ ansible_facts['user_id'] }}"
-    mode: "0600"
-  notify: recreate docker stack
 
 - name: docker_host | node-docker | Move homepage config files
   ansible.builtin.template:

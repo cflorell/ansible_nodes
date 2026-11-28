@@ -25,6 +25,15 @@ scrape_configs:
    Workstations are included in case one opts in, but they are personal
    machines rather than servers, so their targets are down whenever the
    machine is off. #}
+  - job_name: 'crowdsec'
+    # CrowdSec's Prometheus endpoint on the docker host (pipeline health:
+    # lines read/parsed, whitelist hits, buckets, LAPI/CAPI state - it does
+    # not export alert or decision counters).
+    static_configs:
+      - targets: ['{{ hostvars['docker'].ansible_host }}:6060']
+        labels:
+          hostname: 'docker'
+
 {% for host in groups['nodes'] + groups['server'] + groups['workstation'] if hostvars[host]['node_exporter'] | default(false) %}
       - targets: ['{{ hostvars[host].ansible_host }}:9100']
         labels:

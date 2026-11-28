@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+# CrowdSec file notification plugin: appends every alert as one NDJSON line
+# to the dump below, which Vector tails into Loki (job="crowdsec_alerts").
+# IMPORTANT: notification plugins run as user nobody (65534) even when the
+# crowdsec container itself runs as root, so the alerts directory must be
+# writable by that user (the Ansible task chowns it).
+#
+# The format template is the stock file-plugin one: each line carries the
+# alert marshaled as JSON, which Vector flattens into separate fields
+# (scenario, source IP, decision type/duration, ...). It is a Go template,
+# so it is wrapped in Jinja raw tags to keep Ansible from evaluating it.
+type: file
+
+name: loki_file # referenced from profiles.yaml
+log_level: info
+
+format: |
+{% raw %}
+  {{range . -}}
+   { "time": "{{.StopAt}}", "program": "crowdsec", "alert": {{. | toJson }} }
+  {{ end -}}
+{% endraw %}
+
+log_path: "/var/lib/crowdsec-alerts/alerts.json"
+
+# Rotation is disabled: a homelab's alert volume is tiny, and a single file
+# keeps the Vector tail simple. Delete the dump by hand if it ever grows.
+rotate:
+  enabled: false
