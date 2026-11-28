@@ -173,6 +173,10 @@ molecule:
     # runner, which pre_tasks.yml populates once via ssh-keyscan). This is a
     # LAN-only homelab, so trust-on-first-use risk here is acceptable.
     ANSIBLE_HOST_KEY_CHECKING: "false"
+    # Tasks with templated no_log (e.g. the Flux bootstrap, which handles the
+    # GITLAB_TOKEN) silence their output in CI; local runs stay verbose by
+    # default since the variable is unset there.
+    HOMELAB_ANSIBLE_NO_LOG: "1"
     SOPS_VERSION: "v3.13.2"
   before_script:
     - apt-get update -qq && apt-get install -qq -y --no-install-recommends git openssh-client curl > /dev/null

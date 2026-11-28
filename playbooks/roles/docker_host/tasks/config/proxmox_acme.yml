@@ -54,7 +54,7 @@
         content: "PORKBUN_API_KEY={{ porkbun_api_key }}\nPORKBUN_SECRET_API_KEY={{ porkbun_secret_api_key }}\n"
         mode: "0600"
       changed_when: false
-      no_log: true  # content is the Porkbun API key/secret
+      no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
 
     - name: proxmox-acme | Add or update the Porkbun DNS-01 plugin
       ansible.builtin.command:

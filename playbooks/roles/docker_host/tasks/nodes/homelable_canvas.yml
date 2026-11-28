@@ -31,7 +31,7 @@
   retries: 10
   delay: 3
   changed_when: false
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   # ansible.builtin.uri declares no check_mode support at all, so --check
   # skips it unconditionally by default, leaving _homelable_login without a
   # `json` key and breaking every task below that reads the access token from
@@ -47,7 +47,7 @@
     status_code: 200
   register: _homelable_canvas_current
   changed_when: false
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   # Read-only GET; run it for real under --check too, otherwise the payload
   # diff below always compares against an empty canvas (see the default({})
   # fallback in canvas-payload.json.j2) instead of a meaningful dry-run.
@@ -73,4 +73,4 @@
   when: >-
     _homelable_plan.payload.nodes != _homelable_plan.current.nodes
     or _homelable_plan.payload.edges != _homelable_plan.current.edges
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"

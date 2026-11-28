@@ -36,9 +36,9 @@
   environment:
     KUBECONFIG: /etc/kubernetes/admin.conf
     GITLAB_TOKEN: "{{ kubernetes_flux_gitlab_token }}"
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   register: kubernetes_flux_bootstrap
   changed_when: true
-  no_log: true # renders Gitlab token
 
 - name: kubernetes flux | template the SOPS age decryption secret
   ansible.builtin.template:
@@ -47,7 +47,7 @@
     owner: root
     group: root
     mode: "0600"
-  no_log: true  # renders the cluster age private key
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
 
 - name: kubernetes flux | apply the SOPS age decryption secret
   ansible.builtin.command:

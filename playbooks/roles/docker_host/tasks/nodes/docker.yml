@@ -12,6 +12,7 @@
     - caddy
     - caddy/data
     - caddy/config
+    - caddy/logs
     - promtail
     - WatchYourLAN
     - homelable
@@ -30,7 +31,7 @@
   delegate_to: "{{ groups['kubernetes_control'][0] }}"
   when: groups['kubernetes_control'] | default([]) | length > 0
   register: docker_host_kubeconfig
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
 
 - name: docker_host | node-docker | Read the control-plane kubeconfig
   ansible.builtin.slurp:
@@ -40,7 +41,7 @@
     - groups['kubernetes_control'] | default([]) | length > 0
     - docker_host_kubeconfig.stat.exists
   register: docker_host_kubeconfig_content
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
 
 - name: docker_host | node-docker | Install kubeconfig for Homepage
   ansible.builtin.copy:
@@ -52,7 +53,7 @@
   when:
     - groups['kubernetes_control'] | default([]) | length > 0
     - docker_host_kubeconfig.stat.exists
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   notify: recreate docker stack
 
 - name: docker_host | node-docker | Record Homepage kubeconfig availability

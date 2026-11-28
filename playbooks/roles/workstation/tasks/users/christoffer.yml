@@ -13,7 +13,7 @@
     comment: christoffer
     password: '{{ christoffer_password }}'
     shell: /bin/bash
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   when: ansible_facts['distribution'] in ['Ubuntu', 'Debian']
 
 - name: users | christoffer | create user Fedora
@@ -25,7 +25,7 @@
     comment: christoffer
     password: '{{ christoffer_password }}'
     shell: /bin/bash
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   when: ansible_facts['distribution'] == "Fedora"
 
 - name: users | christoffer | create user ArchLinux
@@ -37,7 +37,7 @@
     comment: christoffer
     password: '{{ christoffer_password }}'
     shell: /bin/bash
-  no_log: true
+  no_log: "{{ lookup('ansible.builtin.env', 'HOMELAB_ANSIBLE_NO_LOG') | bool }}"
   when: ansible_facts['distribution'] == "Archlinux"
 
 - name: users | christoffer | add sudoers file
