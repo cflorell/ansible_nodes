@@ -256,6 +256,8 @@ ansible_apply:
   extends: .ansible_cd
   stage: apply
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_COMMIT_BRANCH == "main"
       when: manual
   script:
