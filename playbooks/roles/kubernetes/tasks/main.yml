@@ -1,0 +1,25 @@
+---
+- name: Import common Kubernetes tasks
+  ansible.builtin.import_tasks: common.yml
+  tags: kubernetes-common
+
+- name: Import control-plane tasks
+  ansible.builtin.import_tasks: control.yml
+  when: inventory_hostname in (groups[kubernetes_control_group] | default([]))
+  tags: kubernetes-control
+
+- name: Import worker tasks
+  ansible.builtin.import_tasks: worker.yml
+  when: inventory_hostname in (groups[kubernetes_worker_group] | default([]))
+  tags: kubernetes-worker
+
+# Both need /etc/kubernetes/admin.conf, so they run after the control plane.
+- name: Import GitLab Runner platform tasks
+  ansible.builtin.import_tasks: runner.yml
+  when: inventory_hostname in (groups[kubernetes_control_group] | default([]))
+  tags: kubernetes-runner
+
+- name: Import Flux bootstrap tasks
+  ansible.builtin.import_tasks: flux.yml
+  when: inventory_hostname in (groups[kubernetes_control_group] | default([]))
+  tags: kubernetes-flux

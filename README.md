@@ -149,7 +149,6 @@ ansible-playbook playbooks/playbook.yml --limit proxmox1 --tags server-proxmox1
 ansible-playbook playbooks/playbook.yml --limit runner --tags runner
 ansible-playbook playbooks/playbook.yml --limit kubernetes --tags kubernetes
 ansible-playbook playbooks/playbook.yml --limit vivobook --tags workstation
-ansible-playbook playbooks/playbook.yml --limit christoffer-desktop --tags llama-cpp --ask-become-pass
 ```
 
 The workstation hosts connect as `christoffer` rather than `root` and their
@@ -167,36 +166,17 @@ rather than set in `ansible.cfg` so the connection behaviour of every other
 host stays unchanged; promoting it globally is a safe speedup if wanted, since
 no managed host sets `requiretty`.
 
-### Local inference (llm node + llama_cpp role)
+### Local inference (llm node)
 
-Local LLM serving is split across two machines, because the only GPU worth
-running a model on sits in a desktop rather than in a hypervisor:
+The `llm` LXC on proxmox1 runs the front ends: Open WebUI for chat, SearXNG
+as its web-search backend, and Hermes Agent as an agent runtime, deployed
+like every other node through `docker_host` (`--tags node-llm`). They use the
+llama.cpp server on `christoffer-desktop` as their OpenAI-compatible upstream.
 
-- The `llm` LXC on proxmox1 runs the front ends: Open WebUI for chat, SearXNG
-  as its web-search backend, and Hermes Agent as an agent runtime, deployed
-  like every other node through `docker_host` (`--tags node-llm`).
-- `christoffer-desktop` runs llama.cpp itself, deployed by the `llama_cpp`
-  role (`--tags llama-cpp`). It is an image-based Fedora system (Bazzite), so
-  the server runs as a podman Quadlet container in
-  `/etc/containers/systemd/llama-server.container` rather than as a layered
-  package, and uses the Vulkan build of llama.cpp, which needs only the Mesa
-  driver already present in the image. Setting `llama_backend: rocm` in
-  `playbooks/host_vars/christoffer-desktop` switches to the ROCm build of the
-  same release and adds `/dev/kfd`.
-
-The model is declared as `llama_model` (llama-server's `-hf` form) and is
-downloaded on first start into `/var/lib/llama.cpp`, so restarts do not
-re-fetch it. `llama_context_size` is the knob to watch: on a 16 GB card the
-weights and the KV cache have to share the VRAM, and a context too large for
-both silently pushes layers back onto the CPU.
-
-Agent use raises that floor sharply. Hermes puts every tool and skill
-definition in its system prompt, which overflows a 16k window before the user
-types anything, so `christoffer-desktop` runs 32k with a q8_0 KV cache
-(`llama_extra_args`) to halve the cache cost. `hermes_context_length` in
-`host_vars/llm` must be kept equal to `llama_context_size`, since Hermes
-assumes a large default for custom providers instead of reading the server's
-real window.
+`hermes_context_length` in `host_vars/llm` must be kept equal to the context
+window the desktop's llama.cpp server is started with, since Hermes assumes a
+large default for custom providers instead of reading the server's real
+window.
 
 Open WebUI treats the desktop as an optional upstream. When it is powered off,
 Open WebUI simply lists no models instead of failing.
@@ -232,10 +212,6 @@ beyond its own data directory, and no `SUDO_PASSWORD`. The upstream alternative
 requires mounting the host docker socket, which is root-equivalent on the LXC
 and grants more than it contains.
 
-The `llama_cpp` role is a separate play rather than part of the `workstation`
-role so that it can run on its own, without triggering the package installs
-that role performs.
-
 ### Service registry and monitoring sync
 
 Gatus endpoints, Homepage tiles, the Homelable canvas containers,
@@ -252,19 +228,19 @@ inside each monitoring service's GUI:
 - `node_exporter: true` installs node_exporter on the host **and** adds it to
   Prometheus' scrape targets.
 
-The Proxmox hosts also run `lvm_thin_exporter`, which writes thin-pool data
-and metadata usage from `lvs` into node_exporter's textfile collector
-(`/var/lib/node_exporter/lvm-thin.prom`). The `LVMThinPool*` rules in
+The `proxmox` role, which runs only on hosts with `proxmox: true`, exports
+thin-pool data and metadata usage from `lvs` into node_exporter's textfile
+collector (`/var/lib/node_exporter/lvm-thin.prom`). The `LVMThinPool*` rules in
 `alert.rules.yml` warn above 85% data / 80% metadata and fire critical above
 95%, because a full thin pool pauses every guest using it with `IO-error`.
 
-The `proxmox_fstrim` role closes the other half of that loop: its
-`proxmox-fstrim.timer` runs weekly on the Proxmox hosts and returns unused
-blocks to the storage. Running containers are trimmed with `pct fstrim`;
-running VMs are asked to trim through the QEMU guest agent, which only helps
-when their disk is on virtio-scsi/virtio-blk with `discard=on` (QEMU's
-SATA/IDE controller does not pass ATA TRIM). The role also makes sure the
-host's own `fstrim.timer` is enabled. Deploy only this part with:
+The same role closes the other half of that loop: its `proxmox-fstrim.timer`
+runs weekly on the Proxmox hosts and returns unused blocks to the storage.
+Running containers are trimmed with `pct fstrim`; running VMs are asked to
+trim through the QEMU guest agent, which only helps when their disk is on
+virtio-scsi/virtio-blk with `discard=on` (QEMU's SATA/IDE controller does not
+pass ATA TRIM). The role also makes sure the host's own `fstrim.timer` is
+enabled. Deploy both parts with `--tags proxmox`, or only the guest trim with:
 
 ```bash
 ansible-playbook playbooks/playbook.yml --limit server --tags proxmox-fstrim
@@ -293,15 +269,16 @@ The Proxmox host also needs nested virtualization enabled; Terraform configures
 the runner VM with host CPU passthrough. This runner stays dedicated to CI jobs
 that need nested KVM (molecule, the `vagrant_boxes` Packer builds).
 
-The `kubernetes_control` role initializes the kubeadm control plane and
-installs cluster addons via `kubectl apply`: the flannel CNI, and
-metrics-server (patched to add `--kubelet-insecure-tls`, since kubeadm's
-self-signed kubelet certs aren't verifiable the way managed cloud Kubernetes'
-are, without it every scrape fails with `x509: certificate signed by unknown
-authority`).
+The `kubernetes` role applies common kubeadm/containerd setup to every node,
+initializes the control plane on `kubernetes_control`, and joins the hosts in
+`kubernetes_workers`. Its control-plane branch installs cluster addons via
+`kubectl apply`: the flannel CNI, and metrics-server (patched to add
+`--kubelet-insecure-tls`, since kubeadm's self-signed kubelet certs aren't
+verifiable the way managed cloud Kubernetes' are, without it every scrape
+fails with `x509: certificate signed by unknown authority`).
 
-The `kubernetes_runner` role (`kubernetes_control` only) installs Helm, applies
-a `gitlab-runner` namespace with RBAC scoped to it, and deploys the
+The role's runner tasks (`kubernetes-runner` tag, control-plane only) install
+Helm, apply a `gitlab-runner` namespace with RBAC scoped to it, and deploy the
 `gitlab-runner` Helm chart with the Kubernetes executor for the CI jobs that
 don't need nested KVM (everything except molecule and the `vagrant_boxes`
 Packer builds, which stay on the `runner` host). Set

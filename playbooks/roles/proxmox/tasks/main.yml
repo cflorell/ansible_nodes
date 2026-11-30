@@ -1,0 +1,8 @@
+---
+- name: Import thin-pool exporter tasks
+  ansible.builtin.import_tasks: lvm_thin_exporter.yml
+  tags: lvm-thin-exporter
+
+- name: Import guest trim tasks
+  ansible.builtin.import_tasks: proxmox_fstrim.yml
+  tags: proxmox-fstrim

@@ -1,0 +1,75 @@
+---
+kubernetes_version: "v1.36"
+kubernetes_common_packages:
+  - ca-certificates
+  - containerd
+  - curl
+  - gpg
+  - iproute2
+  - iptables
+  - kmod
+  - procps
+
+kubernetes_packages:
+  - kubelet
+  - kubeadm
+  - kubectl
+  - cri-tools
+
+kubernetes_cri_socket: "unix:///run/containerd/containerd.sock"
+kubernetes_control_group: "kubernetes_control"
+kubernetes_worker_group: "kubernetes_workers"
+
+# Control plane.
+kubernetes_cni_manifest_url: "https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml"
+kubernetes_kubeadm_init_extra_args: []
+kubernetes_pod_network_cidr: "10.244.0.0/16"
+
+# Pinned rather than resolved at run time - bump deliberately to upgrade.
+kubernetes_metrics_server_version: "v0.9.0"
+kubernetes_metrics_server_manifest_url: >-
+  https://github.com/kubernetes-sigs/metrics-server/releases/download/{{ kubernetes_metrics_server_version }}/components.yaml
+
+# Workers.
+kubernetes_join_token_ttl: "2h"
+kubernetes_kubeadm_join_extra_args: []
+
+# GitLab Runner.
+kubernetes_runner_namespace: gitlab-runner
+kubernetes_runner_helm_version: v4.2.3
+kubernetes_runner_helm_chart_version: "0.91.0"
+kubernetes_runner_gitlab_url: "https://gitlab.com"
+# A glrt-... runner authentication token (create a group runner under the
+# homelab group). Set the real value in secrets.sops.yaml.
+kubernetes_runner_gitlab_token: ""
+kubernetes_runner_tag_list: "k8s"
+kubernetes_runner_concurrent: 3
+kubernetes_runner_pod_cpu_request: "250m"
+kubernetes_runner_pod_memory_request: "256Mi"
+kubernetes_runner_pod_cpu_limit: "1"
+kubernetes_runner_pod_memory_limit: "1Gi"
+kubernetes_runner_helper_cpu_request: "50m"
+kubernetes_runner_helper_memory_request: "64Mi"
+kubernetes_runner_helper_cpu_limit: "200m"
+kubernetes_runner_helper_memory_limit: "256Mi"
+kubernetes_runner_quota_pods: 10
+kubernetes_runner_quota_requests_cpu: "2000m"
+kubernetes_runner_quota_requests_memory: "3Gi"
+kubernetes_runner_quota_limits_cpu: "8"
+kubernetes_runner_quota_limits_memory: "10Gi"
+
+# Flux.
+kubernetes_flux_cli_version: "2.10.1"
+kubernetes_flux_namespace: flux-system
+kubernetes_flux_gitlab_hostname: gitlab.com
+kubernetes_flux_gitlab_owner: cf_homelab
+kubernetes_flux_gitlab_repository: k8s_gitops
+kubernetes_flux_gitlab_branch: main
+kubernetes_flux_path: clusters/homelab
+# A GitLab access token with `api` scope, used ONLY during bootstrap to create
+# the project and its deploy key. Set the real value in secrets.sops.yaml.
+kubernetes_flux_gitlab_token: ""
+# The cluster's age PRIVATE key
+# add its public recipient to private/secrets/.sops.yaml, and set the private
+# half here in secrets.sops.yaml.
+kubernetes_flux_age_key: ""

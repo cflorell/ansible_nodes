@@ -152,7 +152,7 @@ molecule:
   before_script:
     - python3 -m venv .venv-molecule
     - .venv-molecule/bin/pip install --quiet -r requirements-test.txt
-    - .venv-molecule/bin/ansible-galaxy collection install -r requirements.yml
+    - .venv-molecule/bin/ansible-galaxy collection install --no-cache -r requirements.yml
   script:
     # scripts/molecule.sh exports ANSIBLE_LIBRARY for the vagrant driver, then
     # runs the venv's molecule (see the script header for the why).
@@ -204,7 +204,9 @@ molecule:
     - chmod 600 ~/.ssh/id_ed25519
     - git clone https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/cf_homelab/secrets.git
     - ./scripts/link-private-files.sh --secrets-dir secrets
-    - ansible-galaxy collection install -r requirements.yml
+    # Ephemeral job: the response cache cannot help, and a stale/corrupt one
+    # makes galaxy fail while resolving community.general.
+    - ansible-galaxy collection install --no-cache -r requirements.yml
 
 ansible_check:
   extends: .ansible_cd

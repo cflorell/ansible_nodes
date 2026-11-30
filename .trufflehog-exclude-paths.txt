@@ -1,4 +1,7 @@
-# False positive: empty placeholders here:
+# False positive: empty placeholders here. Keep the kubernetes_flux paths as
+# well: the role was folded into kubernetes, but Git history still contains it.
+playbooks/roles/kubernetes/defaults/main\.yml
+playbooks/roles/kubernetes/tasks/flux\.yml
 playbooks/roles/kubernetes_flux/defaults/main\.yml
 playbooks/roles/kubernetes_flux/tasks/main\.yml
 

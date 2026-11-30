@@ -1,0 +1,44 @@
+---
+- name: proxmox | Create the thin-pool textfile collector directory
+  ansible.builtin.file:
+    path: "{{ proxmox_lvm_thin_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: proxmox | Install the thin-pool collector script
+  ansible.builtin.template:
+    src: lvm-thin-textfile-collector.j2
+    dest: "{{ proxmox_lvm_thin_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: proxmox_lvm_thin_script
+
+- name: proxmox | Install the thin-pool collector units
+  ansible.builtin.template:
+    src: "lvm-thin-textfile.{{ item }}.j2"
+    dest: "/etc/systemd/system/lvm-thin-textfile.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+  register: proxmox_lvm_thin_units
+
+- name: proxmox | Enable the thin-pool collector timer
+  ansible.builtin.systemd_service:
+    name: lvm-thin-textfile.timer
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if proxmox_lvm_thin_units is changed else 'started' }}"
+
+# Run once now so the first scrape after a deploy has data instead of waiting
+# for the timer's first firing.
+- name: proxmox | Collect thin-pool metrics once now
+  ansible.builtin.systemd_service:
+    name: lvm-thin-textfile.service
+    state: restarted
+  when: proxmox_lvm_thin_script is changed or proxmox_lvm_thin_units is changed

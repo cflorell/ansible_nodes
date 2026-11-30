@@ -84,8 +84,8 @@ groups:
           summary: "High disk I/O wait time"
           description: "Disk I/O wait time on {{ $labels.instance }} is above 20% for more than 5 minutes."
 
-      # Emitted by the lvm_thin_exporter role on the Proxmox hosts. A full
-      # thin pool returns EIO and pauses every guest using it.
+      # Emitted by the proxmox role on the Proxmox hosts. A full thin pool
+      # returns EIO and pauses every guest using it.
       - alert: LVMThinPoolDataWarning
         expr: lvm_thin_pool_data_percent > 85
         for: 10m

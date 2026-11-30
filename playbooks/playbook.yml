@@ -39,25 +39,6 @@
   roles:
     - workstation
 
-- name: Run llama.cpp inference server tasks
-  hosts: workstation
-  tags: llama-cpp
-  become: true
-  roles:
-    - role: llama_cpp
-      when: llama_server is defined and llama_server
-
-# The prometheus.prometheus.node_exporter role below installs a binary, which
-# does not belong on an image-based host. This one runs the same exporter as a
-# podman Quadlet instead, plus a sysfs collector for GPU metrics.
-- name: Run node exporter tasks on image-based hosts
-  hosts: atomic
-  tags: node-exporter, node-exporter-atomic
-  become: true
-  roles:
-    - role: node_exporter_atomic
-      when: node_exporter is defined and node_exporter
-
 - name: Run runner tasks
   hosts: runner
   tags: runner
@@ -65,41 +46,14 @@
   roles:
     - runner
 
-- name: Run Kubernetes common tasks
+# Common setup runs everywhere; the role selects the control-plane or worker
+# branch by inventory group, and the runner/Flux tasks are control-plane only.
+- name: Run Kubernetes tasks
   hosts: kubernetes_control, kubernetes_workers
-  tags: kubernetes, kubernetes-common
+  tags: kubernetes
   become: true
   roles:
-    - kubernetes_common
-
-- name: Run Kubernetes control plane tasks
-  hosts: kubernetes_control
-  tags: kubernetes, kubernetes-control
-  become: true
-  roles:
-    - kubernetes_control
-
-- name: Run Kubernetes worker tasks
-  hosts: kubernetes_workers
-  tags: kubernetes, kubernetes-worker
-  become: true
-  roles:
-    - kubernetes_worker
-
-# Runs after kubernetes_control since it needs admin.conf.
-- name: Run Kubernetes GitLab Runner platform prep
-  hosts: kubernetes_control
-  tags: kubernetes, kubernetes-runner
-  become: true
-  roles:
-    - kubernetes_runner
-
-- name: Bootstrap Flux GitOps controller
-  hosts: kubernetes_control
-  tags: kubernetes, kubernetes-flux
-  become: true
-  roles:
-    - kubernetes_flux
+    - kubernetes
 
 - name: Run node exporter role
   hosts: server
@@ -108,10 +62,15 @@
   roles:
     - role: prometheus.prometheus.node_exporter
       when: node_exporter is defined and node_exporter
-    # Thin-pool exhaustion pauses every guest on the pool with IO-error, so
-    # export pve/data and pve2/data usage through node_exporter's textfile
-    # collector. Runs after the Galaxy role creates the collector directory.
-    - role: lvm_thin_exporter
+
+# Proxmox-only housekeeping: export thin-pool usage for the alerts, and trim
+# guest disks so deleted blocks return to the pool instead of accumulating.
+- name: Run Proxmox tasks
+  hosts: server
+  tags: proxmox
+  become: true
+  roles:
+    - role: proxmox
       when: proxmox | default(false)
 
 # Re-renders the monitoring hub so gatus/homepage/homelable/whats-up-docker and
@@ -123,16 +82,6 @@
 # does not deploy the hub twice. Ansible cannot reach hosts outside --limit,
 # so when the hub is excluded the follow-up play below warns instead.
 # `--skip-tags monitoring-sync` opts out of the sync explicitly.
-# Deleted blocks stay allocated in LVM-thin pools until the guest issues a
-# discard, and Proxmox does not trim container volumes automatically.
-- name: Run Proxmox guest trim tasks
-  hosts: server
-  tags: proxmox-fstrim
-  become: true
-  roles:
-    - role: proxmox_fstrim
-      when: proxmox | default(false)
-
 - name: Sync monitoring hub with deployed services
   hosts: docker, prometheus-grafana
   tags: [always, monitoring-sync]

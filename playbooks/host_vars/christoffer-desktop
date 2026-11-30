@@ -5,39 +5,3 @@
 # over the open stdin stream instead of a separate PTY-backed call, which
 # avoids the prompt handshake entirely. Safe because no host sets requiretty.
 ansible_pipelining: true
-
-llama_server: true
-llama_backend: vulkan
-
-# Two models behind llama-swap, picked per request rather than one fixed
-# model: whichever is requested loads on demand and the other unloads, so
-# both can be offered without holding both in VRAM at once (16 GB cannot fit
-# both anyway - 9 GB + 5 GB of weights alone leaves no room for KV cache).
-# Loaded models are freed after an hour of disuse (llama_model_ttl below) so
-# an idle desktop is not left holding either one in VRAM indefinitely.
-llama_model_ttl: 3600
-llama_models:
-  # Best quality, native 32768 context. Good default for chat via Open WebUI.
-  - id: qwen3-14b
-    repo: "unsloth/Qwen3-14B-GGUF:Q4_K_M"
-    context_size: 32768
-    extra_args:
-      - "--cache-type-k"
-      - "q8_0"
-      - "--cache-type-v"
-      - "q8_0"
-
-  - id: qwen3-8b
-    repo: "unsloth/Qwen3-8B-GGUF:Q4_K_M"
-    context_size: 65536
-    extra_args:
-      - "--cache-type-k"
-      - "q8_0"
-      - "--cache-type-v"
-      - "q8_0"
-      - "--rope-scaling"
-      - "yarn"
-      - "--rope-scale"
-      - "4"
-      - "--yarn-orig-ctx"
-      - "32768"

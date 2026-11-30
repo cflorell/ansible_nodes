@@ -4,16 +4,9 @@ nfs_server: false
 
 docker: true
 
-# Where Open WebUI sends chat completions: llama.cpp's OpenAI-compatible API on
-# christoffer-desktop, deployed by roles/llama_cpp. That desktop is not a
-# server and is often powered off; Open WebUI then simply lists no models
-# instead of failing to start, so it is deliberately not a hard dependency.
 llm_inference_host: "{{ hostvars['christoffer-desktop'].ansible_host }}"
 llm_inference_port: 8080
 llm_openai_api_base_url: "http://{{ llm_inference_host }}:{{ llm_inference_port }}/v1"
-
-# llama-server accepts any bearer token unless started with --api-key, but Open
-# WebUI refuses to configure an OpenAI connection without one.
 llm_openai_api_key: "llama-cpp"
 
 open_webui_port: 8080

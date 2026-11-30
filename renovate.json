@@ -22,7 +22,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/(^|/)roles/kubernetes_flux/defaults/main\\.ya?ml$/"],
+      "managerFilePatterns": ["/(^|/)roles/kubernetes/defaults/main\\.ya?ml$/"],
       "matchStrings": [
         "kubernetes_flux_cli_version:\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
       ],

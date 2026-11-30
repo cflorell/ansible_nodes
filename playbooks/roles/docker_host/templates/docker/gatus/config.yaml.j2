@@ -191,7 +191,7 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > {{ gatus_cert_min_expiry | default('336h') }}"
     alerts: *notify-all
 
-{#  # --- roles/kubernetes_control, roles/kubernetes_worker ---#}
+{#  # --- roles/kubernetes (control and worker branches) ---#}
 {#  # kubeadm sets up the API server and kubelet with mTLS/token-gated endpoints, so these#}
 {#  # are plain TCP-connect checks rather than HTTP health assertions.#}
 {#  - name: kube-apiserver#}

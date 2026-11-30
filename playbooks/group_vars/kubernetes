@@ -5,3 +5,4 @@ kubernetes_cni_manifest_url: "https://github.com/flannel-io/flannel/releases/lat
 kubernetes_cri_socket: "unix:///run/containerd/containerd.sock"
 kubernetes_join_token_ttl: "2h"
 kubernetes_control_group: "kubernetes_control"
+kubernetes_worker_group: "kubernetes_workers"

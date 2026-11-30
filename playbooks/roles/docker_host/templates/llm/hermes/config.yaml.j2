@@ -22,7 +22,7 @@ model:
   base_url: {{ llm_openai_api_base_url }}
   api_key: "{{ llm_openai_api_key }}"
   # Declared because Hermes falls back to a large default for custom providers
-  # rather than reading the real window from the server. It must match
-  # llama_context_size on the desktop, or Hermes budgets for a context the
-  # model does not have.
+  # rather than reading the real window from the server. It must match the
+  # context window the desktop's llama.cpp server is started with, or Hermes
+  # budgets for a context the model does not have.
   context_length: {{ hermes_context_length }}
