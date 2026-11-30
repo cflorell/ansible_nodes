@@ -701,6 +701,20 @@ Required setup in GitLab (**Settings → CI/CD → Variables**):
   ssh root@kube-control base64 -w0 /etc/kubernetes/gitlab-runner-k8s-ssh/id_ed25519
   ```
 
+### Drift detection
+
+`ansible_drift` runs the same `--check` playbook on a schedule, with the same
+limit (`HOMELAB_ANSIBLE_CD_LIMIT`) and skips (`kubernetes-runner`,
+`node-exporter`). It differs from `ansible_check` in two ways: it runs only on
+scheduled pipelines, and it fails the pipeline when any task would change state
+or when a host is unreachable.
+
+The job sets `ANSIBLE_STDOUT_CALLBACK=json` and feeds the output to
+`scripts/summarize-drift.py`, which prints play/task and host names only. The
+raw callback JSON can contain module arguments and diffs with secrets, so it is
+deleted in `after_script` and never uploaded. The sanitized summary is kept as
+`drift-summary.txt`.
+
 ## Useful checks
 
 List matched hosts before running a playbook:

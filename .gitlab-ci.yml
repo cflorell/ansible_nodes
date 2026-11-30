@@ -30,6 +30,8 @@ sast:
 secret_detection:
   stage: secret-detection
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -39,6 +41,8 @@ trufflehog:
     name: trufflesecurity/trufflehog:latest
     entrypoint: [""]
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
   script:
@@ -51,6 +55,8 @@ trufflehog:
 
 .sast-analyzer:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
 
@@ -58,6 +64,8 @@ parse-sast-results:
   stage: post-sast
   image: alpine:latest
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
   before_script:
@@ -102,6 +110,8 @@ ansible_lint:
     # explicit path bypasses the cwd-auto-discovery safety check entirely.
     ANSIBLE_CONFIG: ${CI_PROJECT_DIR}/ansible.cfg
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "main"
   before_script:
@@ -117,6 +127,8 @@ ansible_lint:
 
 .molecule_rules:
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: &molecule_changes
         - playbooks/roles/workstation/**
@@ -198,6 +210,8 @@ ansible_check:
   extends: .ansible_cd
   stage: check
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       allow_failure: true
     - if: $CI_COMMIT_BRANCH == "main"
@@ -216,6 +230,27 @@ ansible_check:
     # is nothing meaningful to dry-run for a remote binary install; apply still
     # runs it.
     - ansible-playbook playbooks/playbook.yml --check --limit "$HOMELAB_ANSIBLE_CD_LIMIT" --skip-tags kubernetes-runner,node-exporter
+
+ansible_drift:
+  extends: .ansible_cd
+  stage: check
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - |
+      rc=0
+      ANSIBLE_STDOUT_CALLBACK=json ansible-playbook playbooks/playbook.yml \
+        --check \
+        --limit "$HOMELAB_ANSIBLE_CD_LIMIT" \
+        --skip-tags kubernetes-runner,node-exporter > drift.json || rc=$?
+      python3 scripts/summarize-drift.py drift.json --ansible-rc "$rc" --output drift-summary.txt
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - drift-summary.txt
+  after_script:
+    - rm -f drift.json
 
 ansible_apply:
   extends: .ansible_cd
