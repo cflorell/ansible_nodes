@@ -405,71 +405,40 @@
                 "controls": {
                     "mouseWheelZoom": true,
                     "showLegend": true,
-                    "showZoom": true,
-                    "zoomPadding": 50
+                    "showZoom": true
                 },
                 "layers": [
                     {
-                        "blending": "opaque",
-                        "filter": {
-                            "dataFrame": {
-                                "fields": [
-                                    {
-                                        "name": "country_code",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "name": "city",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "name": "latitude",
-                                        "type": "number"
-                                    },
-                                    {
-                                        "name": "longitude",
-                                        "type": "number"
-                                    },
-                                    {
-                                        "name": "Value",
-                                        "type": "number"
-                                    }
-                                ]
+                        "config": {
+                            "showLegend": true,
+                            "style": {
+                                "color": {
+                                    "fixed": "dark-purple"
+                                },
+                                "opacity": 0.7,
+                                "size": {
+                                    "fixed": 10
+                                },
+                                "symbol": {
+                                    "fixed": "img/icons/marker/circle.svg",
+                                    "mode": "fixed"
+                                }
                             }
                         },
                         "location": {
                             "latitude": "latitude",
                             "longitude": "longitude",
-                            "mode": "table"
+                            "mode": "coords"
                         },
                         "name": "Attacker IPs",
-                        "opacity": 0.6,
-                        "show": "always",
-                        "size": {
-                            "field": "Value",
-                            "fixed": 5,
-                            "interpolation": "linear",
-                            "max": 30,
-                            "min": 3,
-                            "mode": "interpolated"
-                        },
-                        "symbol": {
-                            "fixed": "circle",
-                            "mode": "fixed",
-                            "symbol": ""
-                        },
-                        "tooltip": {
-                            "field": "Value",
-                            "fixed": "",
-                            "mode": "none"
-                        },
+                        "tooltip": true,
                         "type": "markers"
                     }
                 ],
                 "view": {
                     "id": "coords",
-                    "lat": 30,
-                    "lon": 5,
+                    "lat": 25,
+                    "lon": 10,
                     "zoom": 1.5
                 }
             },
@@ -486,6 +455,31 @@
                 }
             ],
             "title": "Where attackers come from",
+            "transformations": [
+                {
+                    "id": "labelsToFields",
+                    "options": {}
+                },
+                {
+                    "id": "convertFieldType",
+                    "options": {
+                        "conversions": [
+                            {
+                                "destinationType": "number",
+                                "field": "latitude"
+                            },
+                            {
+                                "destinationType": "number",
+                                "field": "longitude"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "merge",
+                    "options": {}
+                }
+            ],
             "type": "geomap"
         },
         {
