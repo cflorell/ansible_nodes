@@ -47,14 +47,6 @@ services:
       icon: qbittorrent.png
       description: Torrent HTTP proxy
 
-  - name: torrent-natpmp-keeper
-    check: none
-    canvas:
-      icon: refresh
-      notes: >-
-        Renews the VPN's NAT-PMP port forward. Shares the VPN container's
-        network namespace, so it has no address of its own.
-
   - name: promtail
     check: none
     canvas:
