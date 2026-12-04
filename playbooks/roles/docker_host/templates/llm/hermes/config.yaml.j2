@@ -26,3 +26,9 @@ model:
   # context window the desktop's llama.cpp server is started with, or Hermes
   # budgets for a context the model does not have.
   context_length: {{ hermes_context_length }}
+
+curator:
+  enabled: true
+  prune_builtins: false
+  stale_after_days: 90
+  archive_after_days: 365
