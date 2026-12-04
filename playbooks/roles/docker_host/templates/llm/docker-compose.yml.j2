@@ -49,6 +49,7 @@ services:
     ports:
       - "{{ hermes_port }}:8642"
       - "{{ hermes_dashboard_port }}:9119"
+      - "127.0.0.1:8787:8787"
     volumes:
       # The image sets HERMES_HOME=/opt/data and declares it as its volume;
       # config.yaml, memory, skills and the database all live there.
