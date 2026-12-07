@@ -20,6 +20,11 @@ secrets*.vault
 inventory/hosts
 inventory/proxmox.yml
 inventory/terraform_nodes.json
+known_hosts
 
 # Scheduled drift check output
 drift-summary.txt
+
+# Container image scan output
+.trivycache/
+trivy-image-reports/

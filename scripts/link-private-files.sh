@@ -23,6 +23,7 @@ Private repo layout:
       secrets.vault
       inventory/hosts
       inventory/proxmox.yml
+      known_hosts
       ...
 
 Examples:
@@ -140,6 +141,7 @@ private_files=(
   "playbooks/group_vars/all/secrets.sops.yaml"
   "inventory/hosts"
   "inventory/proxmox.yml"
+  "known_hosts"
   "playbooks/roles/docker_host/files/torrent/se.protonvpn.udp.ovpn"
 )
 

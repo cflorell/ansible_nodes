@@ -97,6 +97,7 @@ secrets/
     |-- inventory/
     |   |-- hosts
     |   `-- proxmox.yml
+    |-- known_hosts
     ..etc..
 ```
 
@@ -106,6 +107,17 @@ Then link the private files into this checkout:
 scripts/link-private-files.sh --secrets-dir ../private/secrets
 scripts/link-private-files.sh --secrets-dir ../private/secrets --check
 ```
+
+`known_hosts` holds the SSH host keys for the hosts CI manages. Regenerate it
+after reinstalling a host or changing `HOMELAB_ANSIBLE_CD_LIMIT`:
+
+```bash
+scripts/update-known-hosts.sh
+```
+
+The script scans the `server`, `nodes`, and `kubernetes` groups from
+`inventory/hosts`, so every host in the CI limit must be reachable when it
+runs. It writes the file in the private secrets repo; commit it there.
 
 Use `--adopt` only when the current local files are the source of truth and need
 to be copied into the private repository:
@@ -650,10 +662,18 @@ album.
 
 CI runs on two separate runners. Jobs needing nested KVM (`molecule`, and the
 `vagrant_boxes` Packer builds) stay on the `runner` host's shell executor
-(`tags: [ansible]`). Everything else, `ansible_lint`, `ansible_check`,
-`ansible_apply`, and `terraform_nodes`' `terraform_plan`/`terraform_apply`.
-Runs on the `kubernetes_runner`-deployed Kubernetes-executor runner
-(`tags: [k8s]`), in ephemeral job pods rather than a persistent VM.
+(`tags: [ansible]`). Everything else, `ansible_lint`, `container_image_scan`,
+`ansible_check`, `ansible_apply`, and `terraform_nodes`' `terraform_plan`/
+`terraform_apply`. Runs on the `kubernetes_runner`-deployed Kubernetes-executor
+runner (`tags: [k8s]`), in ephemeral job pods rather than a persistent VM.
+
+The job pods clone the private secrets repo with a temporary Git credential
+helper, so `CI_JOB_TOKEN` never appears in the clone URL. The linked
+`known_hosts` file is installed as `~/.ssh/known_hosts` before Ansible runs,
+which keeps strict host key checking enabled. `container_image_scan` extracts
+the pinned image tags from the Docker Compose templates and scans them with
+Trivy on template changes and weekly schedules; its per-image JSON reports and
+summary are kept as artifacts.
 
 Required setup in GitLab (**Settings → CI/CD → Variables**):
 
@@ -691,6 +711,21 @@ The job sets `ANSIBLE_STDOUT_CALLBACK=json` and feeds the output to
 raw callback JSON can contain module arguments and diffs with secrets, so it is
 deleted in `after_script` and never uploaded. The sanitized summary is kept as
 `drift-summary.txt`.
+
+### Container image scanning
+
+`container_image_scan` extracts every `image:` tag from
+`playbooks/roles/docker_host/templates` and runs `trivy image` against it. It
+reports fixable HIGH and CRITICAL vulnerabilities, writes one JSON report per
+image under `trivy-image-reports/`, and is allowed to fail so upstream CVEs do
+not block unrelated changes. The job runs on scheduled pipelines and when a
+compose template changes.
+
+Run the same scan locally (requires Trivy and jq):
+
+```bash
+./scripts/scan-container-images.sh
+```
 
 ## Useful checks
 
