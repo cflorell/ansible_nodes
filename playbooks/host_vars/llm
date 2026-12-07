@@ -14,6 +14,9 @@ searxng_port: 8088
 hermes_port: 8642
 hermes_dashboard_port: 9119
 hermes_dashboard_username: christoffer
+hermes_webui_port: 8787
+hermes_container_uid: 10000
+hermes_container_gid: 10000
 
 
 hermes_context_length: 65536

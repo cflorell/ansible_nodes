@@ -1,0 +1,44 @@
+#!/command/with-contenv sh
+# s6 service for the community Hermes WebUI (nesquena/hermes-webui).
+#
+# The WebUI is installed by hand under the persisted HERMES_HOME volume rather
+# than baked into the image, so it survives image upgrades but nothing starts
+# it at boot. s6 supervises the gateway and the built-in dashboard; this adds
+# the third long-lived process to that supervision tree so a container
+# recreate, or a WebUI crash, no longer leaves port 8787 dead.
+#
+# Binding 0.0.0.0 is required for the published port to work at all: Docker
+# forwards a published port to the container's bridge address, not to its
+# loopback. The upstream default of 127.0.0.1 is only reachable from inside
+# the container. See the API_SERVER_HOST comment in docker-compose.yml.j2.
+set -e
+
+export HOME=/opt/data
+export HERMES_HOME=/opt/data
+export HERMES_WEBUI_HOST=0.0.0.0
+export HERMES_WEBUI_PORT=8787
+# Both pins are mandatory. Without them bootstrap's interpreter discovery can
+# pick a Python that cannot import the agent, conclude Hermes is missing, and
+# run the upstream agent installer into /opt/data on every boot.
+export HERMES_WEBUI_AGENT_DIR=/opt/hermes
+export HERMES_WEBUI_PYTHON=/opt/hermes/.venv/bin/python3
+
+WEBUI_DIR=/opt/data/apps/hermes-webui
+if [ ! -f "$WEBUI_DIR/bootstrap.py" ]; then
+    echo "[webui] $WEBUI_DIR is not installed; see the hermes-webui-ops skill" >&2
+    # Exit 125 is s6-supervise's "permanent failure" marker: do not restart
+    # this service in a tight loop while the checkout is absent.
+    exit 125
+fi
+
+cd "$WEBUI_DIR"
+
+# s6 owns the lifecycle now. A pid/state file left by a previous container
+# boot or by a manual ctl.sh run points at a PID from this container's PID
+# namespace, which may since have been reused by an unrelated process.
+rm -f "$HERMES_HOME/webui.pid" "$HERMES_HOME/webui.ctl.env"
+
+exec s6-setuidgid hermes \
+    "$HERMES_WEBUI_PYTHON" bootstrap.py \
+    --no-browser --foreground --skip-agent-install \
+    --host "$HERMES_WEBUI_HOST" "$HERMES_WEBUI_PORT"

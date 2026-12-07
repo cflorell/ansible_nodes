@@ -49,11 +49,13 @@ services:
     ports:
       - "{{ hermes_port }}:8642"
       - "{{ hermes_dashboard_port }}:9119"
-      - "127.0.0.1:8787:8787"
+      - "{{ hermes_webui_port }}:8787"
     volumes:
       # The image sets HERMES_HOME=/opt/data and declares it as its volume;
       # config.yaml, memory, skills and the database all live there.
       - ./hermes:/opt/data
+      - ./hermes/s6/hermes-webui:/etc/s6-overlay/s6-rc.d/hermes-webui:ro
+      - ./hermes/s6/user-contents/hermes-webui:/etc/s6-overlay/s6-rc.d/user/contents.d/hermes-webui:ro
     environment:
       # OpenAI-compatible API server, the interface Open WebUI talks to.
       # API_SERVER_HOST is required: without it the server binds loopback
@@ -69,6 +71,9 @@ services:
       - HERMES_DASHBOARD_BASIC_AUTH_USERNAME={{ hermes_dashboard_username }}
       - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD={{ hermes_dashboard_password }}
       - HERMES_DASHBOARD_BASIC_AUTH_SECRET={{ hermes_dashboard_secret }}
+      # The WebUI's own s6 service sets this too, but keep it here as well so
+      # a manual `./ctl.sh start` inside the container binds the same address.
+      - HERMES_WEBUI_HOST=0.0.0.0
       # Hermes is an agent with a shell tool. Commands run inside this
       # container, which is given no docker socket and no host bind mounts
       # beyond its own data directory, so the container is itself the sandbox.

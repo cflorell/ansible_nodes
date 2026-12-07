@@ -41,19 +41,51 @@
 # deliberate exception is model.default, which is intentionally absent from the
 # template (and host_vars/llm) so the model choice made from the web dashboard
 # is not reverted.
-#
-# Because Hermes rewrites the file, it always differs from the rendered
-# template on disk, so this task can never report ok - and must not notify a
-# recreate, which would then fire on every run. The file is still rewritten
-# (repo wins); the result is just not reported.
+
 - name: docker_host | node-llm | move Hermes config.yaml to host
   ansible.builtin.template:
     src: "llm/hermes/config.yaml.j2"
     dest: "/{{ ansible_facts['user_id'] }}/hermes/config.yaml"
+    owner: "{{ hermes_container_uid }}"
+    group: "{{ hermes_container_gid }}"
+    mode: "0640"
+  changed_when: false
+
+- name: docker_host | node-llm | Create Hermes s6 service directories
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/hermes/s6/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - hermes-webui
+    - user-contents
+
+# The WebUI checkout itself is installed by hand under /opt/data/apps, so it
+# is not managed here. Only the s6 glue that starts it on every container boot
+# is: without it port 8787 stays dead until someone runs ctl.sh by hand.
+- name: docker_host | node-llm | Move Hermes WebUI s6 service to host
+  ansible.builtin.template:
+    src: "llm/hermes/s6/hermes-webui/{{ item.name }}"
+    dest: "/{{ ansible_facts['user_id'] }}/hermes/s6/hermes-webui/{{ item.name }}"
     owner: "{{ ansible_facts['user_id'] }}"
     group: "{{ ansible_facts['user_id'] }}"
-    mode: "0600"
-  changed_when: false
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: type, mode: "0644" }
+    - { name: run, mode: "0755" }
+  notify: recreate docker stack
+
+# s6-overlay only brings up services listed in the `user` bundle. The file is
+# a marker, its contents are irrelevant, so create it once and leave it alone.
+- name: docker_host | node-llm | Add Hermes WebUI to the s6 user bundle
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/hermes/s6/user-contents/hermes-webui"
+    state: touch
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
 
 - name: docker_host | node-llm | move docker-compose.yml file to host
   ansible.builtin.template:
