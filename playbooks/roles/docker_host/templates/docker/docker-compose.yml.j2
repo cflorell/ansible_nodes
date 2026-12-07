@@ -111,7 +111,7 @@ services:
       # for the pipeline. On the very first start the mmdb databases do not
       # exist yet (geoipupdate is still downloading), so Vector exits and
       # Docker's restart policy retries until the volume is populated.
-      image: timberio/vector:0.59.0-alpine
+      image: timberio/vector:0.63.0-alpine
       container_name: vector
       user: root
       depends_on:
