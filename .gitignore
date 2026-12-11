@@ -28,3 +28,6 @@ drift-summary.txt
 # Container image scan output
 .trivycache/
 trivy-image-reports/
+
+# CI toolchain cache
+.ci-tools/

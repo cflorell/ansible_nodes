@@ -707,6 +707,11 @@ Required setup in GitLab (**Settings → CI/CD → Variables**):
   ssh root@kube-control base64 -w0 /etc/kubernetes/gitlab-runner-k8s-ssh/id_ed25519
   ```
 
+- `ALERTMANAGER_URL` (group-level) - for example
+  `http://<docker-host>:9093`. Enables `notify_pipeline_failure`. The
+  Alertmanager API is unauthenticated, so keep it on the LAN. The job is a
+  no-op when the variable is unset.
+
 ### Drift detection
 
 `ansible_drift` runs the same `--check` playbook on a schedule, with the same

@@ -6,11 +6,18 @@ stages:
   - test
   - check
   - apply
+  - notify
 
 include:
   - template: Security/SAST.gitlab-ci.yml
   - template: Security/SAST-IaC.gitlab-ci.yml
   - template: Security/Secret-Detection.gitlab-ci.yml
+  - project: cf_homelab/gitlab-profile
+    file: /ci/notify-pipeline-failure.yml
+    ref: main
+  - project: cf_homelab/gitlab-profile
+    file: /ci/ci-tools.yml
+    ref: main
 
 # Default to run on k8s runner instead of GitLab.com shared runners.
 default:
@@ -229,10 +236,15 @@ container_image_scan:
     # default since the variable is unset there.
     HOMELAB_ANSIBLE_NO_LOG: "1"
     SOPS_VERSION: "v3.13.2"
+  cache:
+    key: ci-tools-sops
+    paths:
+      - .ci-tools/
   before_script:
+    - !reference [.ci_tools, before_script]
     - apt-get update -qq && apt-get install -qq -y --no-install-recommends git openssh-client curl > /dev/null
-    - curl -fsSL "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64" -o /usr/local/bin/sops
-    - chmod 755 /usr/local/bin/sops
+    - ./.ci-tools/ci-tools.sh sops
+    - export PATH="$CI_PROJECT_DIR/.ci-tools/bin:$PATH"
     # Keep in sync with requirements-lint.txt/requirements-test.txt.
     - pip install --quiet 'ansible-core<2.23'
     # KUBERNETES_RUNNER_SSH_PRIVATE_KEY: masked+protected CI/CD variable
@@ -312,3 +324,7 @@ ansible_apply:
     - ansible-playbook playbooks/playbook.yml --limit "$HOMELAB_ANSIBLE_CD_LIMIT" --skip-tags kubernetes-runner
   environment:
     name: homelab
+
+# Shared template from gitlab-profile. See that file for the payload.
+notify_pipeline_failure:
+  extends: .notify_pipeline_failure
