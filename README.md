@@ -332,6 +332,12 @@ There are two paths, both using the same Porkbun API credentials
    No cert material is stored as a secret, only the Porkbun creds and
    `proxmox_acme_email` (used only when registering a *new* account).
 
+Every site rendered by `Caddyfile.j2` imports the `(security_headers)` snippet:
+HSTS (`max-age=31536000; includeSubDomains`), `X-Content-Type-Options:
+nosniff`, `X-Frame-Options: SAMEORIGIN`, and removal of the upstream `Server`
+header. HSTS only takes effect after a browser has seen one HTTPS response from
+the host, so the first visit remains exposed while the domains use plain DNS.
+
 For Terraform to verify the Proxmox cert (rather than `insecure = true`), the
 `<host>.<porkbun_domain>` names must resolve to each host's LAN IP. This is done
 with **OPNsense Unbound host overrides** , which also lets the in-cluster CI runner

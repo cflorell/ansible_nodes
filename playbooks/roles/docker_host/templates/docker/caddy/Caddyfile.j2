@@ -47,8 +47,23 @@
     log_append blocked_remediation {http.vars.crowdsec.remediation}
 }
 
+# HSTS makes browsers refuse plain HTTP for this host for a year, including
+# subdomains below it.
+# The other headers stop MIME sniffing and framing, and remove the upstream
+# Server banner. Browsers only remember HSTS after the first HTTPS response,
+# so the initial visit over an untrusted network can still be stripped.
+(security_headers) {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        -Server
+    }
+}
+
 *.{{ porkbun_domain }} {
     import access_log
+    import security_headers
     tls {
         dns porkbun {
             api_key {{ porkbun_api_key }}
@@ -110,5 +125,6 @@
 {{ caddy_duckdns_host }} {
     import access_log
     import bouncer
+    import security_headers
     reverse_proxy {{ caddy_upstream_homeassistant }}
 }
