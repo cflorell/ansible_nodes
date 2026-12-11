@@ -14,6 +14,7 @@
     - caddy/config
     - caddy/logs
     - crowdsec/config
+    - crowdsec/config/scenarios
     - crowdsec/data
     - crowdsec/alerts
     - vector
@@ -132,9 +133,10 @@
 
 # Writes into the mounted config dir alongside the self-populated defaults:
 # the acquis picks up the Caddy log, the profile wires the file notification
-# in (the image default has notifications commented out) and the notification
+# in (the image default has notifications commented out), the scenario catches
+# slow secret-file enumeration the hub scenarios miss, and the notification
 # itself defines the dump Vector tails.
-- name: docker_host | node-docker | Move crowdsec acquisition, profile and notification config
+- name: docker_host | node-docker | Move crowdsec acquisition, profile, scenario and notification config
   ansible.builtin.template:
     src: "{{ item.src }}"
     dest: "/{{ ansible_facts['user_id'] }}/crowdsec/config/{{ item.dest }}"
@@ -146,6 +148,8 @@
       dest: acquis.yaml
     - src: docker/crowdsec/profiles.yaml.j2
       dest: profiles.yaml
+    - src: docker/crowdsec/scenarios/env-secret-scan.yaml.j2
+      dest: scenarios/env-secret-scan.yaml
     - src: docker/crowdsec/notifications/loki-file.yaml.j2
       dest: notifications/loki-file.yaml
   notify: recreate docker stack
