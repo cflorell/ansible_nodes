@@ -1,14 +1,39 @@
 # {{ ansible_managed }}
 # Profiles decide which remediation applies to an overflow and which
-# notification plugins are called. Mirrors the image defaults, plus the
-# loki_file notification on both profiles, so every alert also lands in the
+# notification plugins are called. The defaults mirror the image, plus the
+# loki_file notification on every profile, so every alert also lands in the
 # dump Vector tails (see notifications/loki-file.yaml).
+#
+# Profiles are evaluated top to bottom. The high-volume profiles must come
+# first because the default profiles end with on_success: break. CrowdSec's
+# duration parser is Go's ParseDuration, which has no day unit, so 7 days is
+# written as 168h rather than 7d.
+name: high_volume_ip_remediation
+filters:
+ - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetEventsCount() > 10
+decisions:
+ - type: ban
+   duration: 168h
+notifications:
+ - loki_file
+on_success: break
+---
 name: default_ip_remediation
 filters:
  - Alert.Remediation == true && Alert.GetScope() == "Ip"
 decisions:
  - type: ban
    duration: 4h
+notifications:
+ - loki_file
+on_success: break
+---
+name: high_volume_range_remediation
+filters:
+ - Alert.Remediation == true && Alert.GetScope() == "Range" && Alert.GetEventsCount() > 10
+decisions:
+ - type: ban
+   duration: 168h
 notifications:
  - loki_file
 on_success: break

@@ -500,10 +500,7 @@ works at the HTTP layer:
   table so LAN devices can never ban themselves. A local scenario
   (`crowdsec/config/scenarios/env-secret-scan.yaml`) adds coverage for slow
   secret-file enumeration (`.env`, cloud credentials, Terraform state,
-  Firebase/GC service-account keys, SQL dumps). It counts both 404s and the
-  SPA-fallback 200s that keep this traffic under the hub scenarios' probing
-  ratio, and overflows after five matching requests from one address within
-  the 50-minute leaky window.
+  Firebase/GC service-account keys, SQL dumps).
 - **Caddy bouncer** (crowdsec module in the custom build): checks every
   request's client IP against the Local API and returns 403 for banned IPs,
   ahead of rate limiting and auth. `BOUNCER_KEY_caddy` in the crowdsec
