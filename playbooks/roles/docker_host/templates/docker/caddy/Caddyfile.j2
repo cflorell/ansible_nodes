@@ -12,10 +12,14 @@
     # decision table from the access log Caddy writes). Unreachable LAPI is
     # not fatal: the bouncer then lets requests through and keeps retrying,
     # so the proxy keeps serving if CrowdSec is down.
+    #
+    # The stream is pulled every 5s rather than the 60s default. Scanners
+    # here finish a 1,500-request burst in 1-3s, so a 60s poll lets the
+    # entire burst through before the new ban reaches Caddy.
     crowdsec {
         api_url http://crowdsec:8080/
         api_key {{ crowdsec_bouncer_key }}
-        ticker_interval 60s
+        ticker_interval 5s
     }
 }
 
@@ -63,7 +67,24 @@
 
 *.{{ porkbun_domain }} {
     import access_log
+    # Site-level, not inside each handle: an unknown subdomain or a request
+    # that matches no handle must still be checked against ban decisions.
+    import bouncer
     import security_headers
+
+    # Last-resort flood guard per client address. The per-host limits below
+    # are much stricter and cover credential endpoints; this one exists so a
+    # scanner cannot finish a 1,500-request burst in 1-3s before CrowdSec's
+    # decision is pulled. The threshold is deliberately above normal page
+    # loads and media-grid bursts (120 req/s sustained).
+    rate_limit {
+        zone wan_wildcard {
+            key {remote_host}
+            events 600
+            window 5s
+        }
+    }
+
     tls {
         dns porkbun {
             api_key {{ porkbun_api_key }}
@@ -74,8 +95,6 @@
 
     @{{ site.host }} host {{ site.host }}.{{ porkbun_domain }}
     handle @{{ site.host }} {
-        import bouncer
-
 {% if site.forward_auth | default(false) %}
         # Authentik forward auth via the embedded outpost. The callback path
         # must reach the outpost directly and unauthenticated; everything else
@@ -126,5 +145,12 @@
     import access_log
     import bouncer
     import security_headers
+    rate_limit {
+        zone wan_duckdns {
+            key {remote_host}
+            events 600
+            window 5s
+        }
+    }
     reverse_proxy {{ caddy_upstream_homeassistant }}
 }

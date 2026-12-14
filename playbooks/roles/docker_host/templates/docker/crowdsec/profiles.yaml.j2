@@ -4,10 +4,24 @@
 # loki_file notification on every profile, so every alert also lands in the
 # dump Vector tails (see notifications/loki-file.yaml).
 #
-# Profiles are evaluated top to bottom. The high-volume profiles must come
-# first because the default profiles end with on_success: break. CrowdSec's
-# duration parser is Go's ParseDuration, which has no day unit, so 7 days is
-# written as 168h rather than 7d.
+# Profiles are evaluated top to bottom. Targeted and high-volume profiles
+# must come first because the default profiles end with on_success: break.
+# CrowdSec's duration parser is Go's ParseDuration, which has no day unit, so
+# 7 days is written as 168h rather than 7d.
+#
+# Secret-file scans are unambiguous and arrive in short bursts. The local
+# scenario overflows at five events, below the high-volume threshold, so it
+# gets a long ban instead of the 4h default.
+name: secret_scan_remediation
+filters:
+ - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() == "cf/env-secret-scan"
+decisions:
+ - type: ban
+   duration: 168h
+notifications:
+ - loki_file
+on_success: break
+---
 name: high_volume_ip_remediation
 filters:
  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetEventsCount() > 10

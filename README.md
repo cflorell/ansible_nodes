@@ -500,13 +500,23 @@ works at the HTTP layer:
   table so LAN devices can never ban themselves. A local scenario
   (`crowdsec/config/scenarios/env-secret-scan.yaml`) adds coverage for slow
   secret-file enumeration (`.env`, cloud credentials, Terraform state,
-  Firebase/GC service-account keys, SQL dumps).
+  Firebase/GC service-account keys, SQL dumps), matching the secret name at
+  any path segment and counting 429 responses from the flood guard. The
+  `secret_scan_remediation` profile gives that scenario a 168h ban; the
+  high-volume profiles give 168h to any IP-scope alert with more than ten
+  events, and the defaults remain 4h.
 - **Caddy bouncer** (crowdsec module in the custom build): checks every
   request's client IP against the Local API and returns 403 for banned IPs,
-  ahead of rate limiting and auth. `BOUNCER_KEY_caddy` in the crowdsec
-  container's env auto-registers the bouncer with the key from
-  `crowdsec_bouncer_key` in the secrets. If the Local API is unreachable the
-  bouncer fails open (requests pass, retries continue).
+  ahead of rate limiting and auth. It is applied at site level so unknown
+  subdomains are checked too, and polls the decision stream every 5s instead
+  of the 60s default: scanners finish a 1,500-request burst in 1-3s, so a
+  slower poll lets the whole burst through. A site-wide rate limit (600
+  requests per 5s per address) caps bursts that would otherwise finish before
+  the next poll; per-host limits stay scoped to credential endpoints.
+  `BOUNCER_KEY_caddy` in the crowdsec container's env auto-registers the
+  bouncer with the key from `crowdsec_bouncer_key` in the secrets. If the
+  Local API is unreachable the bouncer fails open (requests pass, retries
+  continue).
 - **CrowdSec in Grafana**: alerts also go through the file notification plugin
   (`crowdsec/config/notifications/loki-file.yaml`, wired in via
   `profiles.yaml`) to an NDJSON dump under `crowdsec/alerts/`, which Vector
@@ -526,7 +536,10 @@ works at the HTTP layer:
 
 Useful checks on the docker host: `docker exec crowdsec cscli decisions list`,
 `cscli bouncers list` (the caddy bouncer should show "validated" after Caddy
-starts), and `cscli alerts list`.
+starts), `cscli profiles list`, and `cscli alerts list`. For one address,
+`docker exec caddy caddy crowdsec check <ip>` reports whether the bouncer
+currently holds a decision, and `docker exec caddy caddy crowdsec health`
+reports the Local API connection.
 
 ## Immich sharing
 
