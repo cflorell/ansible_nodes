@@ -44,9 +44,6 @@ python3 -m pip install --user ansible -r requirements-lint.txt
 ansible-galaxy collection install -r requirements.yml
 ```
 
-Optional Vagrant testing needs Vagrant and libvirt:
-https://developer.hashicorp.com/vagrant/install?product_intent=vagrant
-
 ## Private files
 
 Secrets use [SOPS](https://github.com/getsops/sops) with an
@@ -146,11 +143,10 @@ configured.
 
 ## Testing
 
-```bash
-vagrant up
-vagrant provision
-vagrant destroy
+Molecule is the test harness. The legacy `Vagrantfile` is deprecated and kept
+for reference only.
 
+```bash
 python3 -m venv .venv-molecule
 .venv-molecule/bin/pip install -r requirements-test.txt
 .venv-molecule/bin/ansible-galaxy collection install -r requirements.yml
@@ -169,4 +165,4 @@ instructions are in [docs/testing-ci.md](docs/testing-ci.md).
 - [docs/services.md](docs/services.md): service behavior, limits, and design
   notes.
 - [docs/testing-ci.md](docs/testing-ci.md): CI runners, variables, drift,
-  scanning, Vagrant, and Molecule.
+  scanning, and Molecule.

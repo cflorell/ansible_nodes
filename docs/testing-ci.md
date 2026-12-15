@@ -57,24 +57,15 @@ Run the same scan locally with Trivy and jq installed:
 ./scripts/scan-container-images.sh
 ```
 
-## Vagrant testing
+## Vagrant (deprecated)
 
-The `Vagrantfile` provisions a local `workstation-test` host. Install libvirt
-and Ruby dependencies:
+The root `Vagrantfile` is deprecated and kept for reference only. It ran a
+single ad-hoc provision of the arch, fedora, and ubuntu workstation boxes
+without idempotence or state assertions. Molecule covers the same boxes and
+roles with the full lifecycle. Do not extend the `Vagrantfile`.
 
-```bash
-sudo apt install libvirt-dev ruby-libvirt qemu-system libvirt-daemon-system libvirt-clients ebtables dnsmasq-base libxslt-dev libxml2-dev zlib1g-dev ruby-dev libguestfs-tools build-essential
-vagrant plugin install vagrant-libvirt
-VAGRANT_DISABLE_STRICT_DEPENDENCY_ENFORCEMENT=1 vagrant plugin install vagrant-libvirt
-```
-
-Manage the test host:
-
-```bash
-vagrant up
-vagrant provision
-vagrant destroy
-```
+Vagrant and libvirt remain required for the Molecule vagrant driver and the
+`vagrant_boxes` CI builds.
 
 ## Molecule testing
 

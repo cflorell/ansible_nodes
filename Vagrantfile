@@ -1,3 +1,7 @@
+# DEPRECATED: legacy local Vagrant test environment, kept for reference only.
+# Use Molecule (molecule/, scripts/molecule.sh) instead; see
+# docs/testing-ci.md. Do not extend this file.
+
 HOST_CONFIG = {
   'arch-test' => 'archlinux',
   'fedora-test' => 'fedora44',
