@@ -255,7 +255,7 @@
     owner: root
     group: root
     mode: "0700"
-  delegate_to: "{{ item.host }}"
+  delegate_to: "{{ item.host if item is defined else inventory_hostname }}"
   loop: "{{ backrest_remote_repos }}"
   loop_control:
     label: "{{ item.host }}:{{ item.path }}"
@@ -298,7 +298,7 @@
     user: root
     key: "{{ backrest_ssh_public_key.content | b64decode }}"
     state: present
-  delegate_to: "{{ item }}"
+  delegate_to: "{{ item if item is defined else inventory_hostname }}"
   loop: "{{ backrest_ssh_targets }}"
   when: not ansible_check_mode
 
