@@ -1,0 +1,246 @@
+# Operations
+
+Recurring procedures. Service behavior and design notes are in
+[services.md](services.md).
+
+## Private files
+
+Store real files in a private repository with this layout:
+
+```text
+secrets/ansible_nodes/
+  playbooks/group_vars/all/secrets.sops.yaml
+  inventory/hosts
+  inventory/proxmox.yml
+  known_hosts
+```
+
+Link, verify, and adopt files:
+
+```bash
+scripts/link-private-files.sh --secrets-dir ../private/secrets
+scripts/link-private-files.sh --secrets-dir ../private/secrets --check
+scripts/link-private-files.sh --secrets-dir ../private/secrets --adopt
+```
+
+Use `--adopt` only when local files are the source of truth for copying into
+the private repository.
+
+`known_hosts` holds SSH host keys for CI. Regenerate after reinstalling a host
+or changing `HOMELAB_ANSIBLE_CD_LIMIT`:
+
+```bash
+scripts/update-known-hosts.sh
+```
+
+The script scans `server`, `nodes`, and `kubernetes` from `inventory/hosts`, so
+every host in the CI limit must be reachable. Commit the result in the private
+repository.
+
+## Adding a service
+
+1. Add the service to the node's compose template.
+2. Add a `services:` entry in `playbooks/host_vars/<host>`.
+3. Deploy with the monitoring hub in the limit:
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit media,docker --tags node-media
+```
+
+Include `prometheus-grafana` when `node_exporter` targets change. Use
+`--skip-tags monitoring-sync` to deploy without touching the hub.
+
+## Runners
+
+The `runner` role registers a GitLab shell runner for nested-KVM jobs
+(molecule and `vagrant_boxes` Packer builds). Set `gitlab_runner_url` and
+`gitlab_runner_token` in `secrets.sops.yaml` before the first provision. The
+Proxmox host needs nested virtualization; Terraform configures the runner VM
+with host CPU passthrough.
+
+The `kubernetes-runner` tag (control-plane only) installs Helm, creates a
+`gitlab-runner` namespace with scoped RBAC, and deploys the chart with the
+Kubernetes executor for jobs without nested KVM. Set
+`kubernetes_runner_gitlab_token` in `secrets.sops.yaml`. Create it as a group
+runner under `cf_homelab`, tagged `k8s` (`kubernetes_runner_tag_list`), shared
+by the three CI repositories. Concurrency and pod resources default
+conservatively because proxmox3 has limited RAM.
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit kube-control --tags kubernetes-runner
+```
+
+## PKI / TLS certificates
+
+TLS uses a wildcard Let's Encrypt certificate issued through Porkbun with
+`porkbun_api_key` and `porkbun_secret_api_key` from `secrets.sops.yaml`.
+
+- Reverse-proxied services: Caddy on `docker` serves `*.<porkbun_domain>` and
+  renews unattended through `Caddyfile.j2`. Add hostnames as
+  `caddy_reverse_proxies` entries.
+- Proxmox API (`:8006`): native ACME configured by
+  `roles/docker_host/tasks/config/proxmox_acme.yml` through
+  `proxmox_acme_enabled`.
+
+### Enabling ACME on a new Proxmox host
+
+1. Ensure `proxmox_acme_email` is set in `secrets.sops.yaml`.
+2. Set `proxmox_acme_enabled: true` in the host's `host_vars`. Set
+   `proxmox_acme_domain` if its LAN name differs from
+   `<inventory_hostname>.<porkbun_domain>`.
+3. Add an OPNsense Unbound host override from `<host>.<porkbun_domain>` to its
+   LAN IP.
+4. Deploy:
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit <host>,docker --tags proxmox-acme,proxmox
+```
+
+5. Verify:
+
+```bash
+openssl x509 -in /etc/pve/local/pveproxy-ssl.pem -noout -issuer -enddate
+```
+
+6. In `terraform_nodes`, set `*_endpoint` to
+   `https://<host>.<porkbun_domain>:8006/` and the `providers.tf` block to
+   `insecure = false`; `terraform plan` should be a no-op.
+
+### Disabling PKI on a Proxmox host
+
+1. Terraform: set `insecure = true`, revert `*_endpoint` in `terraform.tfvars`
+   to the IP, then run `terraform plan` and `terraform apply`.
+2. Ansible: set `proxmox_acme_enabled: false` in the host's `host_vars`.
+3. On the Proxmox host:
+
+```bash
+pvenode config set --delete acmedomain0   # stop ACME managing this node
+pvenode cert delete                        # drop LE cert; fall back to pve-ssl
+systemctl restart pveproxy                 # if not restarted automatically
+```
+
+4. Gatus checks keep working on the self-signed certificate; `CertRenewal`
+   does not fire without ACME.
+
+## Authentication / SSO (Authentik)
+
+Authentik on `authentik` is the identity provider for WAN-facing services:
+
+- Forward auth: Caddy asks Authentik before forwarding. Suits browser-only
+  applications, especially ones without their own login.
+- Native OIDC: the application authenticates against Authentik. Required when
+  native clients, such as mobile apps or TV clients, cannot complete a browser
+  login.
+
+Ansible owns the deployment in
+`roles/docker_host/{tasks/nodes,templates}/authentik`. Terraform in
+`terraform_nodes/authentik/` owns groups, providers, applications, and policy
+bindings.
+
+### Putting a service behind forward auth
+
+1. Add a proxy provider and application in `terraform_nodes/authentik/` with
+   external host `https://<service>.<porkbun_domain>`, then apply.
+2. Set `forward_auth: true` on the service's `caddy_reverse_proxies` entry in
+   `playbooks/host_vars/docker`.
+3. Add the subdomain to `porkbun_subdomains` so DDNS creates the record.
+4. Deploy:
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit docker --tags node-docker
+```
+
+Each entry renders a hostname-scoped `handle` block. Forward-auth entries proxy
+`/outpost.goauthentik.io/*` to the outpost for the login callback. The
+templating task validates the rendered Caddyfile against the running Caddy
+container before compose recreates anything.
+
+Never set `forward_auth` on the `auth` host itself; it would place Authentik
+behind itself and remove the escape hatch for binding failures.
+
+### Internal resolution of the auth hostname
+
+Add an OPNsense Unbound host override:
+
+```text
+auth.<porkbun_domain>  ->  <docker host IP>
+```
+
+Point it at Caddy, not the Authentik LXC. Caddy terminates TLS with the
+wildcard certificate; Authentik serves plain HTTP on 9000 and a self-signed
+certificate on 9443.
+
+Without the override, the name resolves to the WAN address and server-side
+clients depend on router hairpinning; an OIDC client such as Immich then fails
+discovery with `fetch failed`. Terraform's authentik project and the
+in-cluster CI runner also rely on it. An OIDC issuer is compared as a string,
+so internal and browser clients must use the same hostname.
+
+## Immich sharing
+
+Immich has no read-only account role. A viewer account is approximated with:
+
+- membership in `immich-family` in Authentik, bound only to Immich;
+- Immich storage quota `0` GiB (empty means unlimited; `0` blocks uploads);
+- album shares as Viewer, not Editor.
+
+### Creating the account
+
+1. Add the account to `immich_family_users` in `terraform_nodes/authentik/`
+   tfvars, apply the project, then set a password in the Authentik admin UI.
+2. Create the Immich user with the same email, no admin rights, and quota
+   `0` GiB. With `autoRegister` disabled, the user must exist before the first
+   OIDC login. Set the quota under Administration > Users; the OIDC
+   `immich_quota` claim can set it automatically.
+3. Create the album, open Share, add the family account, and choose Viewer.
+
+### Person-to-album sync setup
+
+`immich-person-to-album` is an optional third-party container that adds a
+person's assets to an existing album.
+
+1. Create the album and share it with the family account as Viewer.
+2. Copy the person ID from Explore > People > person, the UUID in the URL.
+3. Copy the album ID from Albums > album, the UUID in the URL.
+4. Create an Immich API key for an account that owns the photos, with
+   `asset.read` and `albumAsset.create`.
+
+In `playbooks/host_vars/immich`, set `immich_person_album_enabled: true` and
+add entries to `immich_person_album_jobs` (`description`, `api_key_name`,
+`person_id`, `album_id`). `immich_person_album_schedule` is optional.
+
+Add matching entries under `immich_person_album_api_keys` in
+`playbooks/group_vars/all/secrets.sops.yaml`, then deploy:
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit immich,docker --tags node-immich
+```
+
+Verify with `docker logs immich_person_to_album` and the web UI. The playbook
+rejects any job whose key is missing or set to `changeme`.
+
+For multiple accounts, each job becomes a user entry with its own API key and
+person/album pair:
+
+```yaml
+immich_person_album_jobs:
+  - description: "Kid (my account)"
+    api_key_name: admin
+    person_id: "<person-uuid>"
+    album_id: "<album-uuid>"
+  - description: "Kid (other account)"
+    api_key_name: other
+    person_id: "<person-uuid>"
+    album_id: "<album-uuid>"
+
+immich_person_album_api_keys:
+  admin: "<key-for-my-account>"
+  other: "<key-for-other-account>"
+```
+
+Each key must belong to the account that owns the person and its assets; use
+the person ID from that account, not a person shared from another. To combine
+accounts in one album, share it with the other account as Editor while the
+family viewer stays Viewer; otherwise point the second job at the other
+account's own album and share that with the family viewer. Sync keys include
+the API key prefix, person ID, and album ID, so jobs do not collide.
