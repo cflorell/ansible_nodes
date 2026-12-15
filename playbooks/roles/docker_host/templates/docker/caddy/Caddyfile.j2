@@ -92,8 +92,26 @@
         }
     }
 {% for site in caddy_reverse_proxies %}
+{% if site.lan_only | default(false) %}
 
+    # LAN-only service: refuse non-private source addresses even if a request
+    # reaches Caddy through WAN port forwarding. Internal clients resolve the
+    # hostname to this Caddy host via an OPNsense Unbound override.
+    @{{ site.host }}_external {
+        host {{ site.host }}.{{ porkbun_domain }}
+        not remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 fc00::/7 ::1/128
+    }
+    handle @{{ site.host }}_external {
+        respond 404
+    }
+
+    @{{ site.host }} {
+        host {{ site.host }}.{{ porkbun_domain }}
+        remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 fc00::/7 ::1/128
+    }
+{% else %}
     @{{ site.host }} host {{ site.host }}.{{ porkbun_domain }}
+{% endif %}
     handle @{{ site.host }} {
 {% if site.forward_auth | default(false) %}
         # Authentik forward auth via the embedded outpost. The callback path

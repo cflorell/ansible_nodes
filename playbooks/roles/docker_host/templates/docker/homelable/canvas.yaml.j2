@@ -44,6 +44,7 @@
 {% set media_host = hostvars.get('media', {}).get('ansible_host', 'media') %}
 {% set media2_host = hostvars.get('media2', {}).get('ansible_host', 'media2') %}
 {% set llm_host = hostvars.get('llm', {}).get('ansible_host', 'llm') %}
+{% set secrets_host = hostvars.get('secrets', {}).get('ansible_host', 'secrets') %}
 {% set prometheus_grafana_host = hostvars.get('prometheus-grafana', {}).get('ansible_host', 'prometheus-grafana') %}
 {% set proxmox1_host = hostvars.get('proxmox1', {}).get('ansible_host', 'proxmox1') %}
 {% set proxmox2_host = hostvars.get('proxmox2', {}).get('ansible_host', 'proxmox2') %}
@@ -149,6 +150,8 @@
     - label: media2
       linkType: virtual
     - label: llm
+      linkType: virtual
+    - label: secrets
       linkType: virtual
     - label: runner
       linkType: virtual
@@ -300,6 +303,21 @@
   links:
 {{ service_links('llm') }}
 {{ container_nodes('llm') }}
+
+- nodeType: lxc
+  label: secrets
+  nodeIcon: brand:vaultwarden
+  ipAddress: "{{ secrets_host }}"
+  checkMethod: http
+  checkTarget: "http://{{ secrets_host }}:8080/alive"
+  cpuCore: 2
+  ram: 1
+  disk: 16
+  notes: >-
+    LXC 110 on proxmox1. Vaultwarden password vault.
+  links:
+{{ service_links('secrets') }}
+{{ container_nodes('secrets') }}
 
 - nodeType: vm
   label: runner

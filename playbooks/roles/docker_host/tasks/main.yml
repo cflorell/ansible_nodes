@@ -82,6 +82,11 @@
       ansible.builtin.import_tasks: nodes/llm.yml
       when: inventory_hostname == "llm"
 
+    - name: Node secrets
+      tags: node-secrets
+      ansible.builtin.import_tasks: nodes/secrets.yml
+      when: inventory_hostname == "secrets"
+
     - name: Node torrent
       tags: node-torrent
       ansible.builtin.import_tasks: nodes/torrent.yml

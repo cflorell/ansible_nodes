@@ -7,6 +7,9 @@ inventory/facts
 
 # Local/private Ansible data
 secrets*.yml
+# The `secrets` node's Ansible task file is not secret material, despite the
+# generic secrets*.yml pattern above matching its hostname.
+!playbooks/roles/docker_host/tasks/nodes/secrets.yml
 secrets*.vault
 *.vault
 *.sops.yaml

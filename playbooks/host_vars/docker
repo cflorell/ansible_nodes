@@ -39,6 +39,12 @@ homelable_api_url: "http://127.0.0.1:{{ homelable_web_port }}/api/v1"
 #                         matching proxy provider and application in
 #                         terraform_nodes' authentik project, whose external
 #                         host is https://<host>.<porkbun_domain>.
+#   lan_only              set true to reject requests whose source IP is not a
+#                         private/loopback address. Use for LAN-only services
+#                         that must not be reachable through WAN port
+#                         forwarding. Resolve the hostname internally with an
+#                         OPNsense Unbound override instead of adding it to
+#                         porkbun_subdomains.
 #
 # Do not set forward_auth on an application with native (non-browser) clients:
 # mobile apps, TV clients and share links cannot complete an interactive login
@@ -72,6 +78,17 @@ caddy_reverse_proxies:
       window: 1m
   - host: "registry"
     upstream: "http://registry:5000"
+  - host: "vaultwarden"
+    upstream: "{{ caddy_upstream_vaultwarden | default('http://' ~ hostvars.get('secrets', {}).get('ansible_host', 'secrets') ~ ':' ~ hostvars.get('secrets', {}).get('vaultwarden_port', 8080)) }}"
+    # Password vault stays LAN-only: never add vaultwarden to porkbun_subdomains.
+    # Resolve it via an OPNsense Unbound override to this host's LAN address.
+    lan_only: true
+    rate_limit:
+      paths:
+        - "/identity/connect/token"
+        - "/identity/accounts/prelogin"
+      events: 20
+      window: 1m
 
 # Legacy DuckDNS hostname, backup-only.
 # Same forward target as the homeassistant entry above, so it reuses that var
