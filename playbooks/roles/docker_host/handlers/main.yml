@@ -4,6 +4,15 @@
     name: docker
     state: restarted
 
+- name: restart backrest
+  community.docker.docker_compose_v2:
+    project_src: "/{{ ansible_facts['user_id'] }}/"
+    files:
+      - docker-compose.yml
+    services:
+      - backrest
+    recreate: always
+
 # Recreates a node's Compose stack after one of its mounted config files
 # changed. The deploy task uses the module's idempotent default
 # (recreate: auto), which only recreates on a compose/service definition

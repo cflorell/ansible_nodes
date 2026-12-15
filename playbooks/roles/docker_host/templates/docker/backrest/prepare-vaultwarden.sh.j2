@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+
+staging="/staging/vaultwarden"
+
+rm -rf "$staging"
+mkdir -p "$staging"
+
+# Stop Vaultwarden while streaming a consistent copy of its data directory and
+# always restart it afterwards, even if the copy fails.
+ssh -o BatchMode=yes secrets bash -s <<'REMOTE' | tar -C "$staging" --strip-components=1 -xf -
+set -euo pipefail
+trap 'docker compose -f /root/docker-compose.yml start vaultwarden >/dev/null 2>&1 || true' EXIT
+docker compose -f /root/docker-compose.yml stop vaultwarden >/dev/null 2>&1
+tar -C /root -cf - vaultwarden
+REMOTE

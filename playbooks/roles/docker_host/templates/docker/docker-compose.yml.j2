@@ -226,6 +226,36 @@ services:
 {% endfor %}
     restart: unless-stopped
 
+  backrest:
+    image: {{ backrest_image }}
+    container_name: backrest
+    hostname: backrest
+    restart: unless-stopped
+    ports:
+      - 9898:9898
+    volumes:
+      - ./backrest/data:/data
+      - ./backrest/config:/config
+      - ./backrest/cache:/cache
+      - ./backrest/tmp:/tmp
+      - ./backrest/ssh:/root/.ssh:ro
+      - ./backrest/scripts:/scripts:ro
+      - ./backrest/staging:/staging
+      - ./backrest/external-config.json:/etc/backrest/external-config.json:ro
+{% for repo in backrest_local_repos %}
+      - {{ repo.path }}:{{ repo.container_path }}
+{% endfor %}
+    environment:
+      - BACKREST_DATA=/data
+      - BACKREST_CONFIG=/config/config.json
+      - BACKREST_EXTERNAL_CONFIG=/etc/backrest/external-config.json
+      - XDG_CACHE_HOME=/cache
+      - TMPDIR=/tmp
+      - TZ=Europe/Stockholm
+      - RESTIC_PASSWORD={{ backrest_restic_password }}
+      - TELEGRAM_BOT_TOKEN={{ telegram_api_token }}
+      - TELEGRAM_CHAT_ID={{ telegram_chat_id }}
+
   homelable-backend:
     image: ghcr.io/pouzor/homelable-backend:3.8.0
     container_name: homelable-backend

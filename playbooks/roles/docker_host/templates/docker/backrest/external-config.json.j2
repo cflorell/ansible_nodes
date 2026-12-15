@@ -1,0 +1,101 @@
+{% set backrest_repos = [] %}
+{% for repo in backrest_local_repos %}
+{% set _ = backrest_repos.append({'id': repo.id, 'uri': repo.container_path}) %}
+{% endfor %}
+{% for repo in backrest_remote_repos %}
+{% set _ = backrest_repos.append({'id': repo.id, 'uri': repo.uri}) %}
+{% endfor %}
+{
+  "instance": "docker",
+  "auth": {
+    "disabled": true
+  },
+  "repos": [
+{% for repo in backrest_repos %}
+    {
+      "id": "{{ repo.id }}",
+      "uri": "{{ repo.uri }}",
+      "password": "${RESTIC_PASSWORD}",
+      "autoInitialize": true,
+      "autoUnlock": true,
+      "prunePolicy": {
+        "schedule": {
+          "cron": "0 3 1 * *",
+          "clock": "CLOCK_LAST_RUN_TIME"
+        },
+        "maxUnusedPercent": 10
+      },
+      "checkPolicy": {
+        "schedule": {
+          "cron": "0 4 1 * *",
+          "clock": "CLOCK_LAST_RUN_TIME"
+        },
+        "structureOnly": true
+      }
+    }{% if not loop.last %},{% endif %}
+{% endfor %}
+  ],
+  "plans": [
+    {
+      "id": "vaultwarden",
+      "repo": "{{ backrest_primary_repo_id }}",
+      "paths": [
+        "/staging/vaultwarden"
+      ],
+      "schedule": {
+        "cron": "{{ backrest_vaultwarden_schedule }}",
+        "clock": "CLOCK_LOCAL"
+      },
+      "retention": {
+        "policyTimeBucketed": {
+          "daily": 7,
+          "weekly": 4,
+          "monthly": 6
+        }
+      },
+      "hooks": [
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_START"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/prepare-vaultwarden.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_SUCCESS"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/copy-vaultwarden.sh {% raw %}{{ .SnapshotId }}{% endraw %}"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_ERROR",
+            "CONDITION_SNAPSHOT_WARNING",
+            "CONDITION_SNAPSHOT_END"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionCommand": {
+            "command": "/scripts/cleanup-vaultwarden.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_ANY_ERROR",
+            "CONDITION_SNAPSHOT_WARNING"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionTelegram": {
+            "botToken": "${TELEGRAM_BOT_TOKEN}",
+            "chatId": "{{ telegram_chat_id }}",
+            "template": "Backrest Vaultwarden backup: {% raw %}{{ .Summary }}{% endraw %}"
+          }
+        }
+      ]
+    }
+  ]
+}

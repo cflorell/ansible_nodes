@@ -221,6 +221,168 @@
     mode: "0600"
   notify: recreate docker stack
 
+- name: docker_host | node-docker | Create Backrest directories
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/backrest/{{ item.path }}"
+    state: directory
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: data, mode: "0700" }
+    - { path: config, mode: "0700" }
+    - { path: cache, mode: "0700" }
+    - { path: tmp, mode: "0700" }
+    - { path: ssh, mode: "0700" }
+    - { path: scripts, mode: "0700" }
+    - { path: staging, mode: "0700" }
+
+- name: docker_host | node-docker | Create Backrest local repository directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: "{{ backrest_local_repos }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: docker_host | node-docker | Create Backrest remote repository directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  delegate_to: "{{ item.host }}"
+  loop: "{{ backrest_remote_repos }}"
+  loop_control:
+    label: "{{ item.host }}:{{ item.path }}"
+
+- name: docker_host | node-docker | Generate Backrest SSH key
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -q
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - "backrest@{{ inventory_hostname }}"
+      - -f
+      - "/{{ ansible_facts['user_id'] }}/backrest/ssh/id_ed25519"
+    creates: "/{{ ansible_facts['user_id'] }}/backrest/ssh/id_ed25519"
+
+- name: docker_host | node-docker | Set Backrest SSH key permissions
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/backrest/ssh/{{ item.path }}"
+    state: file
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: id_ed25519, mode: "0600" }
+    - { path: id_ed25519.pub, mode: "0644" }
+  when: not ansible_check_mode
+
+- name: docker_host | node-docker | Read Backrest SSH public key
+  ansible.builtin.slurp:
+    src: "/{{ ansible_facts['user_id'] }}/backrest/ssh/id_ed25519.pub"
+  register: backrest_ssh_public_key
+  when: not ansible_check_mode
+
+- name: docker_host | node-docker | Authorize Backrest SSH key on backup targets
+  ansible.posix.authorized_key:
+    user: root
+    key: "{{ backrest_ssh_public_key.content | b64decode }}"
+    state: present
+  delegate_to: "{{ item }}"
+  loop: "{{ backrest_ssh_targets }}"
+  when: not ansible_check_mode
+
+- name: docker_host | node-docker | Move Backrest SSH config
+  ansible.builtin.template:
+    src: "docker/backrest/ssh-config.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/backrest/ssh/config"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: docker_host | node-docker | Create Backrest known_hosts file
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/backrest/ssh/known_hosts"
+    state: touch
+    owner: root
+    group: root
+    mode: "0600"
+    modification_time: preserve
+    access_time: preserve
+
+- name: docker_host | node-docker | Scan SSH host keys for Backrest targets
+  ansible.builtin.command:
+    argv:
+      - ssh-keyscan
+      - -T
+      - "5"
+      - "{{ hostvars[item].ansible_host }}"
+  loop: "{{ backrest_ssh_targets }}"
+  register: backrest_ssh_hostkeys
+  changed_when: false
+  check_mode: false
+
+- name: docker_host | node-docker | Add Backrest SSH known_hosts entries
+  ansible.builtin.known_hosts:
+    path: "/{{ ansible_facts['user_id'] }}/backrest/ssh/known_hosts"
+    name: "{{ item.split(' ')[0] }}"
+    key: "{{ item }}"
+    state: present
+  loop: "{{ backrest_ssh_hostkeys.results | map(attribute='stdout_lines') | flatten | reject('match', '^#') | list }}"
+  loop_control:
+    label: "{{ item.split(' ')[0] }}"
+
+- name: docker_host | node-docker | Move Backrest external config
+  ansible.builtin.template:
+    src: "docker/backrest/external-config.json.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/backrest/external-config.json"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: restart backrest
+
+- name: docker_host | node-docker | Move Backrest backup scripts
+  ansible.builtin.template:
+    src: "docker/backrest/{{ item }}.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/backrest/scripts/{{ item }}"
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - prepare-vaultwarden.sh
+    - copy-vaultwarden.sh
+    - cleanup-vaultwarden.sh
+
+- name: docker_host | node-docker | Validate Backrest external config
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --entrypoint
+      - /backrest
+      - -e
+      - RESTIC_PASSWORD=validation-only
+      - -e
+      - TELEGRAM_BOT_TOKEN=validation-only
+      - -v
+      - "/{{ ansible_facts['user_id'] }}/backrest/external-config.json:/external-config.json:ro"
+      - "{{ backrest_image }}"
+      - --validate-config
+      - --external-config
+      - /external-config.json
+  changed_when: false
+
 - name: docker_host | node-docker | deploy Docker Compose stack
   community.docker.docker_compose_v2:
     project_src: "/{{ ansible_facts['user_id'] }}/"

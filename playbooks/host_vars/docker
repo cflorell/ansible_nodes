@@ -100,6 +100,40 @@ caddy_duckdns_host: "{{ duckdns_domain }}"
 # for both the tile link and the widget.
 homeassistant_host: 192.168.2.75
 
+# Central Backrest/restic backups. Each destination is an independent restic
+# repository; the Vaultwarden plan writes to the primary repo and copies the
+# new snapshot to every other repo. Proxmox1's disks are already NFS-mounted on
+# this host; proxmox2/3 are reached as restic SFTP backends over SSH.
+backrest_image: "ghcr.io/garethgeorge/backrest:v1.15.1"
+backrest_primary_repo_id: proxmox1-storage1
+backrest_local_repos:
+  - id: proxmox1-storage1
+    path: "{{ storage_disks.disk1.path }}/backups/restic"
+    container_path: /repos/proxmox1-storage1
+  - id: proxmox1-storage2
+    path: "{{ storage_disks.disk2.path }}/backups/restic"
+    container_path: /repos/proxmox1-storage2
+  - id: proxmox1-storage3
+    path: "{{ storage_disks.disk3.path }}/backups/restic"
+    container_path: /repos/proxmox1-storage3
+  - id: proxmox1-storage4
+    path: "{{ storage_disks.disk4.path }}/backups/restic"
+    container_path: /repos/proxmox1-storage4
+backrest_remote_repos:
+  - id: proxmox2-sftp
+    host: proxmox2
+    path: /var/backups/restic
+    uri: "sftp:proxmox2:/var/backups/restic"
+  - id: proxmox3-sftp
+    host: proxmox3
+    path: /var/backups/restic
+    uri: "sftp:proxmox3:/var/backups/restic"
+backrest_ssh_targets:
+  - secrets
+  - proxmox2
+  - proxmox3
+backrest_vaultwarden_schedule: "0 2 * * *"
+
 # Service registry — one entry per container in this host's compose stack.
 # The gatus, homepage and homelable-canvas templates on the docker host are
 # generated from these lists, so declaring a service here is what puts it on
@@ -168,6 +202,23 @@ services:
       icon: brand:whats-up-docker
       notes: >-
         What's-up-Docker — watches every container here for newer image tags.
+
+  - name: backrest
+    port: 9898
+    check: http
+    path: /healthz
+    interval: 5m
+    canvas:
+      icon: brand:restic
+      notes: >-
+        Backrest — central restic backup scheduler and web UI. Backs up
+        Vaultwarden to every proxmox1 storage disk plus proxmox2 and proxmox3.
+    homepage:
+      name: Backrest
+      group: Tools
+      icon: backrest.png
+      description: Backup scheduler
+      weight: 45
 
   - name: homelable
     port: 3003
