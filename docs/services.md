@@ -12,16 +12,13 @@ which carries the OSMC repository on that host.
 `atomic` marks image-based (ostree) systems such as Bazzite. Members stay in
 their normal group; `post_tasks.yml` skips them (`hosts: all:!atomic`).
 
-## Local inference (llm node)
+## LLM services (llm node)
 
 The `llm` LXC on proxmox1 runs Open WebUI, SearXNG, and Hermes Agent
-(`--tags node-llm`), all using the llama.cpp server on `christoffer-desktop` as
-their OpenAI-compatible upstream. Open WebUI treats the desktop as optional;
-when powered off it lists no models instead of failing.
-
-`hermes_context_length` in `playbooks/host_vars/llm` must equal the desktop
-server's context window. Hermes assumes a large default for custom providers
-instead of reading the real window.
+(`--tags node-llm`). Model providers and defaults are configured in each
+service GUI and are not Ansible-managed. Hermes uses its dashboard or CLI;
+Open WebUI uses its admin settings. The services use OpenCode Go instead of a
+local llama.cpp server, so they do not depend on `christoffer-desktop`.
 
 One Hermes container serves two ports:
 

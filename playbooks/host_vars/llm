@@ -4,11 +4,6 @@ nfs_server: false
 
 docker: true
 
-llm_inference_host: "{{ hostvars['christoffer-desktop'].ansible_host }}"
-llm_inference_port: 8080
-llm_openai_api_base_url: "http://{{ llm_inference_host }}:{{ llm_inference_port }}/v1"
-llm_openai_api_key: "llama-cpp"
-
 open_webui_port: 8080
 searxng_port: 8088
 hermes_port: 8642
@@ -17,9 +12,6 @@ hermes_dashboard_username: christoffer
 hermes_webui_port: 8787
 hermes_container_uid: 10000
 hermes_container_gid: 10000
-
-
-hermes_context_length: 65536
 
 # SearXNG builds absolute URLs (opensearch, images, result links) from this.
 searxng_base_url: "http://{{ ansible_host }}:{{ searxng_port }}/"
@@ -33,8 +25,8 @@ services:
     canvas:
       icon: brand:open-webui
       notes: >-
-        Open WebUI chat front end. Talks to llama.cpp on christoffer-desktop
-        over the LAN and uses the SearXNG next to it for web search.
+        Open WebUI chat front end. Model providers are configured in its admin
+        GUI, and it uses the SearXNG next to it for web search.
     homepage:
       name: Open WebUI
       group: Tools
@@ -75,9 +67,9 @@ services:
     canvas:
       icon: robot
       notes: >-
-        Hermes Agent. Wraps the same llama.cpp model in an agent runtime with
-        memory, skills and a sandboxed shell. Serves an OpenAI-compatible API
-        on 8642 for Open WebUI and its own dashboard on 9119.
+        Hermes Agent. Runs a model configured in its dashboard with memory,
+        skills and a sandboxed shell. Serves an OpenAI-compatible API on 8642
+        and its own dashboard on 9119.
     homepage:
       name: Hermes
       group: Tools

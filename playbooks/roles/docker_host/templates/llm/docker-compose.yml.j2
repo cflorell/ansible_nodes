@@ -20,13 +20,8 @@ services:
     volumes:
       - ./open-webui:/app/backend/data
     environment:
-      # Two OpenAI-compatible upstreams, semicolon separated and index-matched
-      # with the keys below: llama.cpp on christoffer-desktop for plain chat,
-      # and Hermes next door for agentic work. Ollama is unused here, so its
-      # API is switched off to keep Open WebUI from probing a dead port.
-      - OPENAI_API_BASE_URLS={{ llm_openai_api_base_url }};http://hermes:8642/v1
-      - OPENAI_API_KEYS={{ llm_openai_api_key }};{{ hermes_api_server_key }}
-      - ENABLE_OLLAMA_API=false
+      # Model providers are configured in the Open WebUI admin GUI and stored
+      # in its database, so Ansible does not manage OPENAI_* or Ollama settings.
       - WEBUI_URL=http://{{ ansible_host }}:{{ open_webui_port }}
       - WEBUI_SECRET_KEY={{ openwebui_secret_key }}
       # Web search through the SearXNG next to it, over the compose network.
