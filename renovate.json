@@ -14,6 +14,12 @@
       "matchDatasources": ["pypi"],
       "matchPackageNames": ["ansible-core"],
       "allowedVersions": "<2.23"
+    },
+    {
+      "description": "binhex tags use major.minor.patch-build-revision (e.g. 5.3.1-1-01). Default docker versioning treats everything after the first hyphen as a compatibility suffix, so revisions like 1-02 to 1-01 are ignored.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["binhex/arch-qbittorrentvpn"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)-(?<revision>\\d+)$"
     }
   ],
   "docker-compose": {
