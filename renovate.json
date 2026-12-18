@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "prHourlyLimit": 0,
   "packageRules": [
     {
       "description": "Stay on Python <=3.14 for CI images while prometheus.prometheus is pinned to its pre-0.31.0 commit (see requirements.yml). Includes minor bumps because 3.14 -> 3.15 is a minor update. Revisit once the collection is installed from Galaxy 0.31.0+.",
