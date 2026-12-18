@@ -47,7 +47,8 @@
     - runner
 
 # Common setup runs everywhere; the role selects the control-plane or worker
-# branch by inventory group, and the runner/Flux tasks are control-plane only.
+# branch by inventory group, and the runner tasks are control-plane only.
+# The cluster hosts only the Kubernetes-executor GitLab Runner.
 - name: Run Kubernetes tasks
   hosts: kubernetes_control, kubernetes_workers
   tags: kubernetes

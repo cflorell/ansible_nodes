@@ -81,13 +81,10 @@ ansible-playbook playbooks/playbook.yml --limit server --tags proxmox-fstrim
 ## Kubernetes
 
 The `kubernetes` role applies kubeadm/containerd setup, initializes the
-control plane on `kubernetes_control`, and joins `kubernetes_workers`. Addons
-applied with `kubectl apply`: flannel CNI and metrics-server. Metrics-server
-uses `--kubelet-insecure-tls` because kubeadm's self-signed kubelet
-certificates are not verifiable like managed cloud certificates; otherwise
-every scrape fails with `x509: certificate signed by unknown authority`. The
-`kubernetes-runner` tag deploys the Kubernetes-executor runner; see
-[operations.md](operations.md#runners).
+control plane on `kubernetes_control`, joins `kubernetes_workers`, and applies
+flannel CNI. The cluster hosts only the Kubernetes-executor GitLab runner; no
+Flux GitOps or application workloads are deployed. The `kubernetes-runner` tag
+deploys the runner; see [operations.md](operations.md#runners).
 
 ## PKI / TLS monitoring and headers
 

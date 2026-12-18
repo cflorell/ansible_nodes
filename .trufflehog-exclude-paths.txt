@@ -1,5 +1,6 @@
-# False positive: empty placeholders here. Keep the kubernetes_flux paths as
-# well: the role was folded into kubernetes, but Git history still contains it.
+# False positive: empty placeholders in Git history. The Flux bootstrap was
+# removed from the kubernetes role, and the earlier kubernetes_flux role was
+# folded into it, but Git history still contains both.
 playbooks/roles/kubernetes/defaults/main\.yml
 playbooks/roles/kubernetes/tasks/flux\.yml
 playbooks/roles/kubernetes_flux/defaults/main\.yml

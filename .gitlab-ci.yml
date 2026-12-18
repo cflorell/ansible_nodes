@@ -231,9 +231,9 @@ container_image_scan:
     # shell runner, which pre_tasks.yml populates once via ssh-keyscan). The
     # keys for the CI-managed hosts are installed from the private secrets
     # repo in before_script, so strict host key checking stays enabled.
-    # Tasks with templated no_log (e.g. the Flux bootstrap, which handles the
-    # GITLAB_TOKEN) silence their output in CI; local runs stay verbose by
-    # default since the variable is unset there.
+    # Tasks with templated no_log (e.g. password hashing and secret renders)
+    # silence their output in CI; local runs stay verbose by default since the
+    # variable is unset there.
     HOMELAB_ANSIBLE_NO_LOG: "1"
     SOPS_VERSION: "v3.13.2"
   cache:
