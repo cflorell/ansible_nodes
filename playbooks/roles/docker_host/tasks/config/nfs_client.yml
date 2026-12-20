@@ -254,3 +254,32 @@
       loop: "{{ storage_disks.values() | list }}"
       loop_control:
         label: "{{ item.path }}"
+
+    # backing NFS mounts, rar2fs views and mergerfs views must all be live
+    # before any role proceeds to deploy services that consume them.
+    - name: docker_host | nfs-client | Check all NFS client mountpoints
+      ansible.builtin.command:
+        cmd: "mountpoint -q {{ item }}"
+      register: docker_host_nfs_client_mountpoint_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: >-
+        {{ (nfs_client_mounts | map(attribute='path') | list)
+           + (nfs_client_fuse_mounts | map(attribute='path') | list)
+           + (storage_disks.values() | map(attribute='path') | map('basename')
+              | map('regex_replace', '^', '/mnt/merged/') | list) }}
+      loop_control:
+        label: "{{ item }}"
+
+    - name: docker_host | nfs-client | Assert all NFS client mountpoints are active
+      ansible.builtin.assert:
+        that:
+          - docker_host_nfs_client_mountpoint_check.results | rejectattr('rc', 'equalto', 0) | list | length == 0
+        fail_msg: >-
+          Unmounted NFS client paths:
+          {{ docker_host_nfs_client_mountpoint_check.results
+             | selectattr('rc', 'ne', 0)
+             | map(attribute='item') | list | join(', ') }}.
+          Check the systemd mount unit journal
+          (`journalctl -u <path-escaped>.mount`) on the host.

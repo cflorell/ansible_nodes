@@ -1,23 +1,4 @@
 ---
-# nfs_client tasks earlier in the role converge the NFS mounts before node
-# stacks deploy. Fail loudly here instead of letting Docker create a local
-# placeholder directory on the root filesystem if a tagged run skipped them.
-- name: docker_host | node-3dprint | Check that the Storage3 NFS share is mounted
-  ansible.builtin.command:
-    cmd: "mountpoint -q {{ storage_disks.disk3.path }}"
-  register: docker_host_3dprint_storage3_mount
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: docker_host | node-3dprint | Verify the Storage3 NFS share is mounted
-  ansible.builtin.assert:
-    that: docker_host_3dprint_storage3_mount.rc == 0
-    fail_msg: >-
-      {{ storage_disks.disk3.path }} is not mounted. Run the playbook without
-      --tags (or include the nfs-client tag) so the NFS client tasks converge
-      the mounts before creating the STL library.
-
 - name: docker_host | node-3dprint | Create service directories
   ansible.builtin.file:
     path: "/{{ ansible_facts['user_id'] }}/{{ item.path }}"
