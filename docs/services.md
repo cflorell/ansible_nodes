@@ -82,9 +82,10 @@ ansible-playbook playbooks/playbook.yml --limit server --tags proxmox-fstrim
 
 The `kubernetes` role applies kubeadm/containerd setup, initializes the
 control plane on `kubernetes_control`, joins `kubernetes_workers`, and applies
-flannel CNI. The cluster hosts only the Kubernetes-executor GitLab runner; no
-Flux GitOps or application workloads are deployed. The `kubernetes-runner` tag
-deploys the runner; see [operations.md](operations.md#runners).
+flannel CNI. The `kubernetes-flux` tag bootstraps Flux against `k8s_gitops`,
+which reconciles the infrastructure and application workloads. The
+`kubernetes-runner` tag deploys the Kubernetes-executor GitLab runner; see
+[operations.md](operations.md#runners).
 
 ## PKI / TLS monitoring and headers
 

@@ -60,8 +60,7 @@ with host CPU passthrough.
 
 The `kubernetes-runner` tag (control-plane only) installs Helm, creates a
 `gitlab-runner` namespace with scoped RBAC, and deploys the chart with the
-Kubernetes executor for jobs without nested KVM. The cluster is dedicated to
-this runner: Flux GitOps and application workloads were retired. Set
+Kubernetes executor for jobs without nested KVM. Set
 `kubernetes_runner_gitlab_token` in `secrets.sops.yaml`. Create it as a group
 runner under `cf_homelab`, tagged `k8s` (`kubernetes_runner_tag_list`), shared
 by the three CI repositories. Concurrency and pod resources default
@@ -69,6 +68,15 @@ conservatively because proxmox3 has limited RAM.
 
 ```bash
 ansible-playbook playbooks/playbook.yml --limit kube-control --tags kubernetes-runner
+```
+
+The `kubernetes-flux` tag (control-plane only) installs the Flux CLI,
+bootstraps Flux against `cf_homelab/k8s_gitops`, and applies the `sops-age`
+secret used for SOPS decryption. Set `kubernetes_flux_gitlab_token` and
+`kubernetes_flux_age_key` in `secrets.sops.yaml`.
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit kube-control --tags kubernetes-flux
 ```
 
 ## PKI / TLS certificates
