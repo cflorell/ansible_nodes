@@ -1,0 +1,75 @@
+---
+# nfs_client tasks earlier in the role converge the NFS mounts before node
+# stacks deploy. Fail loudly here instead of letting Docker create a local
+# placeholder directory on the root filesystem if a tagged run skipped them.
+- name: docker_host | node-3dprint | Check that the Storage3 NFS share is mounted
+  ansible.builtin.command:
+    cmd: "mountpoint -q {{ storage_disks.disk3.path }}"
+  register: docker_host_3dprint_storage3_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: docker_host | node-3dprint | Verify the Storage3 NFS share is mounted
+  ansible.builtin.assert:
+    that: docker_host_3dprint_storage3_mount.rc == 0
+    fail_msg: >-
+      {{ storage_disks.disk3.path }} is not mounted. Run the playbook without
+      --tags (or include the nfs-client tag) so the NFS client tasks converge
+      the mounts before creating the STL library.
+
+- name: docker_host | node-3dprint | Create service directories
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - path: cura
+      mode: "0755"
+    - path: manyfold
+      mode: "0755"
+    # Must stay traversable by the postgres user. The official postgres 18+
+    # image creates and chowns its own versioned PGDATA subdirectory under this
+    # mount; a root-only 0700 parent makes that subdirectory unreachable.
+    - path: manyfold/postgres
+      mode: "0755"
+    - path: manyfold/plugins
+      mode: "0755"
+    - path: manyfold/redis
+      mode: "0755"
+    - path: promtail
+      mode: "0755"
+
+# Shared STL library on Storage3. Cura mounts it under /config/stl and Manyfold
+# as /libraries, so both tools see the same files.
+- name: docker_host | node-3dprint | Create STL library directory on Storage3
+  ansible.builtin.file:
+    path: "{{ storage_disks.disk3.path }}/3dprint"
+    state: directory
+    owner: root
+    group: root
+    mode: "0775"
+
+- name: docker_host | node-3dprint | Move promtail-config.yml
+  ansible.builtin.template:
+    src: common/promtail-config.yml.j2
+    dest: "/{{ ansible_facts['user_id'] }}/promtail/promtail-config.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+  notify: recreate docker stack
+
+- name: docker_host | node-3dprint | move docker-compose.yml file to host
+  ansible.builtin.template:
+    src: "3dprint/docker-compose.yml.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/docker-compose.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+
+- name: docker_host | node-3dprint | deploy Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "/{{ ansible_facts['user_id'] }}/"
+    remove_orphans: true
+    files:
+      - docker-compose.yml

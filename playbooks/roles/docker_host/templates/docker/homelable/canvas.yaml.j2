@@ -45,6 +45,7 @@
 {% set media2_host = hostvars.get('media2', {}).get('ansible_host', 'media2') %}
 {% set llm_host = hostvars.get('llm', {}).get('ansible_host', 'llm') %}
 {% set secrets_host = hostvars.get('secrets', {}).get('ansible_host', 'secrets') %}
+{% set threedprint_host = hostvars.get('3dprint', {}).get('ansible_host', '3dprint') %}
 {% set prometheus_grafana_host = hostvars.get('prometheus-grafana', {}).get('ansible_host', 'prometheus-grafana') %}
 {% set proxmox1_host = hostvars.get('proxmox1', {}).get('ansible_host', 'proxmox1') %}
 {% set proxmox2_host = hostvars.get('proxmox2', {}).get('ansible_host', 'proxmox2') %}
@@ -152,6 +153,8 @@
     - label: llm
       linkType: virtual
     - label: secrets
+      linkType: virtual
+    - label: 3dprint
       linkType: virtual
     - label: runner
       linkType: virtual
@@ -318,6 +321,22 @@
   links:
 {{ service_links('secrets') }}
 {{ container_nodes('secrets') }}
+
+- nodeType: lxc
+  label: 3dprint
+  nodeIcon: printer
+  ipAddress: "{{ threedprint_host }}"
+  checkMethod: http
+  checkTarget: "http://{{ threedprint_host }}:3000"
+  cpuCore: 4
+  ram: 4
+  disk: 32
+  notes: >-
+    LXC 111 on proxmox1. Cura and Manyfold 3D printing services with the STL
+    library on Storage3/3dprint.
+  links:
+{{ service_links('3dprint') }}
+{{ container_nodes('3dprint') }}
 
 - nodeType: vm
   label: runner

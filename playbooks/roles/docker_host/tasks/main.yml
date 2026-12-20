@@ -82,6 +82,11 @@
       ansible.builtin.import_tasks: nodes/llm.yml
       when: inventory_hostname == "llm"
 
+    - name: Node 3dprint
+      tags: node-3dprint
+      ansible.builtin.import_tasks: nodes/3dprint.yml
+      when: inventory_hostname == "3dprint"
+
     - name: Node secrets
       tags: node-secrets
       ansible.builtin.import_tasks: nodes/secrets.yml

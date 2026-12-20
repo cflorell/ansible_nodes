@@ -1,0 +1,98 @@
+services:
+  cura:
+    image: lscr.io/linuxserver/cura:5.14.1
+    container_name: cura
+    restart: unless-stopped
+    environment:
+      - PUID=0
+      - PGID=0
+      - TZ=Europe/Stockholm
+    ports:
+      - "{{ cura_port }}:3000"
+      - "{{ cura_https_port }}:3001"
+    volumes:
+      - ./cura:/config
+      # Users home directory in the container; keeps the shared STL library
+      # browsable from Cura's open/save dialogs.
+      - {{ storage_disks.disk3.path }}/3dprint:/config/stl
+    shm_size: "1gb"
+
+  manyfold:
+    image: ghcr.io/manyfold3d/manyfold:0.155.0
+    container_name: manyfold
+    restart: unless-stopped
+    ports:
+      - "{{ manyfold_port }}:3214"
+    volumes:
+      - ./manyfold/plugins:/usr/src/app/plugins
+      # Shared STL library on Storage3. Add /libraries as a library in the
+      # Manyfold admin UI.
+      - {{ storage_disks.disk3.path }}/3dprint:/libraries
+    environment:
+      - PUID=0
+      - PGID=0
+      - TZ=Europe/Stockholm
+      - SECRET_KEY_BASE={{ manyfold_secret_key_base }}
+      - REDIS_URL=redis://manyfold-redis:6379/1
+      - DATABASE_ADAPTER=postgresql
+      - DATABASE_HOST=manyfold-postgres
+      - DATABASE_PORT=5432
+      - DATABASE_USER=manyfold
+      - DATABASE_PASSWORD={{ manyfold_db_password }}
+      - DATABASE_NAME=manyfold
+    depends_on:
+      manyfold-postgres:
+        condition: service_healthy
+      manyfold-redis:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+
+  manyfold-postgres:
+    image: docker.io/library/postgres:19.0
+    container_name: manyfold-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=manyfold
+      - POSTGRES_PASSWORD={{ manyfold_db_password }}
+      - POSTGRES_DB=manyfold
+    volumes:
+      - ./manyfold/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U manyfold -d manyfold"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  manyfold-redis:
+    image: docker.io/library/redis:8.12.2-alpine
+    container_name: manyfold-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - ./manyfold/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  promtail:
+    image: grafana/promtail:3.6.11
+    container_name: promtail
+    user: root
+    volumes:
+      - /var/log:/var/log
+      - ./promtail:/etc/promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yml
+
+{% include "common/docker-socket-proxy.yml.j2" %}

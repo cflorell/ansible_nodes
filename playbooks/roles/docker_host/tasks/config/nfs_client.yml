@@ -105,21 +105,23 @@
         path: /etc/fstab
         block: |
           {% for mount in nfs_client_mounts %}
-          {{ mount.source }} {{ mount.path }} {{ mount.fstype }} {{ mount.options }} 0 0
+          {% set opts = mount.options ~ ('' if '_netdev' in mount.options else ',_netdev') %}
+          {{ mount.source }} {{ mount.path }} {{ mount.fstype }} {{ opts }} 0 0
           {% endfor %}
 
           {% for mount in nfs_client_fuse_mounts %}
-          {{ mount.source }} {{ mount.path }} {{ mount.fstype }} {{ mount.options }} 0 0
+          {% set backing = mount.source | regex_replace('^rar2fs#', '') %}
+          {% set backing_unit = backing | regex_replace('^/', '') | regex_replace('/', '-') ~ '.mount' %}
+          {% set extra = ('nofail,' if 'nofail' not in mount.options else '') ~ 'x-systemd.requires=' ~ backing_unit %}
+          {{ mount.source }} {{ mount.path }} {{ mount.fstype }} {{ mount.options }},{{ extra }} 0 0
           {% endfor %}
-      notify:
-        - reload systemd daemon
-        - mount nfs filesystems
 
     - name: docker_host | nfs-client | Check which mergerfs mounts are already active
       ansible.builtin.command: "mountpoint -q /mnt/merged/{{ item.path | basename }}"
       register: mergerfs_mountpoint_check
       failed_when: false
       changed_when: false
+      check_mode: false
       loop: "{{ storage_disks.values() | list }}"
 
     # /mnt/merged/<disk> only ever holds an empty stub dir tree left behind
@@ -156,6 +158,99 @@
           {% set opts = 'allow_other,nonempty,category.create=ff,dropcacheonclose=true,use_ino,_netdev,nofail,' ~ requires %}
           {{ branches }} /mnt/merged/{{ name }} fuse.mergerfs {{ opts }} 0 0
           {% endfor %}
-      notify:
-        - reload systemd daemon
-        - mount nfs filesystems
+
+    # Converge mounts directly through systemd instead of a "mount -a"
+    # handler. The handler only ran when fstab changed: a failed mount (NFS
+    # export not yet updated, server/network not ready at boot) was never
+    # retried, and rar2fs could mount over an empty backing directory before
+    # the NFS share arrived, leaving all FUSE views stale.
+    - name: docker_host | nfs-client | Reload systemd for fstab mount units
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: docker_host | nfs-client | Check which NFS shares are mounted
+      ansible.builtin.command:
+        cmd: "mountpoint -q {{ item.path }}"
+      register: docker_host_nfs_mountpoint_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ nfs_client_mounts }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: docker_host | nfs-client | Record unmounted NFS shares
+      ansible.builtin.set_fact:
+        docker_host_nfs_missing_paths: >-
+          {{ docker_host_nfs_mountpoint_check.results
+             | selectattr('rc', 'ne', 0)
+             | map(attribute='item.path')
+             | list }}
+
+    - name: docker_host | nfs-client | Check which mergerfs mounts are active
+      ansible.builtin.command: "mountpoint -q /mnt/merged/{{ item.path | basename }}"
+      register: docker_host_mergerfs_mountpoint_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ storage_disks.values() | list }}"
+
+    - name: docker_host | nfs-client | Check which rar2fs mounts are active
+      ansible.builtin.command:
+        cmd: "mountpoint -q {{ item.path }}"
+      register: docker_host_rar_mountpoint_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ nfs_client_fuse_mounts }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    # A rar2fs or mergerfs mount that came up before its backing NFS mount
+    # keeps serving the empty local directory underneath it. Tear those down
+    # first so they can be mounted again on top of the real NFS data.
+    - name: docker_host | nfs-client | Unmount mergerfs mounts over unmounted NFS shares
+      ansible.builtin.command:
+        cmd: "umount /mnt/merged/{{ item.item.path | basename }}"
+      loop: "{{ docker_host_mergerfs_mountpoint_check.results }}"
+      loop_control:
+        label: "/mnt/merged/{{ item.item.path | basename }}"
+      when:
+        - item.rc == 0
+        - item.item.path in docker_host_nfs_missing_paths
+      changed_when: true
+
+    - name: docker_host | nfs-client | Unmount rar2fs mounts over unmounted NFS shares
+      ansible.builtin.command:
+        cmd: "umount {{ item.item.path }}"
+      loop: "{{ docker_host_rar_mountpoint_check.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+      when:
+        - item.rc == 0
+        - (item.item.source | regex_replace('^rar2fs#', '')) in docker_host_nfs_missing_paths
+      changed_when: true
+
+    - name: docker_host | nfs-client | Ensure NFS mounts are active
+      ansible.builtin.systemd:
+        name: "{{ (item.path | regex_replace('^/', '')) | regex_replace('/', '-') }}.mount"
+        state: started
+      loop: "{{ nfs_client_mounts }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: docker_host | nfs-client | Ensure rar2fs mounts are active
+      ansible.builtin.systemd:
+        name: "{{ (item.path | regex_replace('^/', '')) | regex_replace('/', '-') }}.mount"
+        state: started
+      loop: "{{ nfs_client_fuse_mounts }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: docker_host | nfs-client | Ensure mergerfs mounts are active
+      ansible.builtin.systemd:
+        name: "mnt-merged-{{ item.path | basename }}.mount"
+        state: started
+      loop: "{{ storage_disks.values() | list }}"
+      loop_control:
+        label: "{{ item.path }}"

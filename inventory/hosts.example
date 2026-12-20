@@ -24,6 +24,7 @@ media2 ansible_host=192.0.2.27 ansible_user=root ansible_port=22
 runner ansible_host=192.0.2.28 ansible_user=root ansible_port=22
 llm ansible_host=192.0.2.29 ansible_user=root ansible_port=22
 secrets ansible_host=192.0.2.34 ansible_user=root ansible_port=22
+3dprint ansible_host=192.0.2.35 ansible_user=root ansible_port=22
 
 [kubernetes:children]
 kubernetes_control
