@@ -26,16 +26,21 @@ scripts/link-private-files.sh --secrets-dir ../private/secrets --adopt
 Use `--adopt` only when local files are the source of truth for copying into
 the private repository.
 
-`known_hosts` holds SSH host keys for CI. Regenerate after reinstalling a host
-or changing `HOMELAB_ANSIBLE_CD_LIMIT`:
+`known_hosts` holds SSH host keys for CI. A daily scheduled pipeline in the
+private secrets repository scans `server`, `nodes`, and `kubernetes` from
+`inventory/hosts` and opens or updates the `chore/known-hosts-sync` merge
+request when host keys change. Review changed key types for existing hosts
+before merging, since they can mean a reinstalled node or interception.
+
+Regenerate and commit manually after a host rebuild or when the scheduled sync
+is not available:
 
 ```bash
 scripts/update-known-hosts.sh
 ```
 
-The script scans `server`, `nodes`, and `kubernetes` from `inventory/hosts`, so
-every host in the CI limit must be reachable. Commit the result in the private
-repository.
+The script scans the same inventory groups, so every host in the CI limit must
+be reachable. Commit the result in the private repository.
 
 ## Adding a service
 
