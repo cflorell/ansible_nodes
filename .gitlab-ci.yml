@@ -1,8 +1,4 @@
 stages:
-  - secret-detection
-  - post-sast
-  - lint
-  - fetch
   - test
   - check
   - apply
@@ -35,7 +31,7 @@ sast:
   stage: test
 
 secret_detection:
-  stage: secret-detection
+  stage: test
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
@@ -43,7 +39,7 @@ secret_detection:
     - if: $CI_COMMIT_BRANCH == "main"
 
 trufflehog:
-  stage: secret-detection
+  stage: test
   image:
     name: trufflesecurity/trufflehog:latest
     entrypoint: [""]
@@ -68,7 +64,7 @@ trufflehog:
     - if: $CI_COMMIT_BRANCH == "main"
 
 parse-sast-results:
-  stage: post-sast
+  stage: check
   image: alpine:latest
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
@@ -102,7 +98,7 @@ parse-sast-results:
       fi
 
 ansible_lint:
-  stage: lint
+  stage: test
   # ansible-core 2.22 is the newest version supported by the pinned
   # prometheus.prometheus commit (see requirements.yml). Keep Python <=3.14
   # until the collection is installed from Galaxy 0.31.0+ (see
@@ -268,7 +264,7 @@ container_image_scan:
 
 ansible_check:
   extends: .ansible_cd
-  stage: check
+  stage: test
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
@@ -293,7 +289,7 @@ ansible_check:
 
 ansible_drift:
   extends: .ansible_cd
-  stage: check
+  stage: test
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
