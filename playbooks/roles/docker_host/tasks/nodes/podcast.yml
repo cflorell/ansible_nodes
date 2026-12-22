@@ -1,0 +1,58 @@
+---
+- name: docker_host | node-podcast | Create service directories
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - minuspod
+    - minuspod/data
+    - promtail
+    - rpodder
+    - rpodder/data
+
+# The rpodder image runs as UID/GID 1000 and has no root entrypoint to fix
+# bind-mount ownership like MinusPod does, so a root-owned directory fails
+# with "unable to open database file".
+- name: docker_host | node-podcast | Own rpodder data directory
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/rpodder/data"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0755"
+
+# MinusPod runs as UID/GID 1000. Podcast feeds and episode audio go on the
+# Storage3 share; the SQLite database, backups and model cache stay on the
+# local disk under /root/minuspod/data.
+- name: docker_host | node-podcast | Create podcast storage directory on Storage3
+  ansible.builtin.file:
+    path: "{{ storage_disks.disk3.path }}/podcast"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0755"
+
+- name: docker_host | node-podcast | Move promtail-config.yml
+  ansible.builtin.template:
+    src: common/promtail-config.yml.j2
+    dest: "/{{ ansible_facts['user_id'] }}/promtail/promtail-config.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+  notify: recreate docker stack
+
+- name: docker_host | node-podcast | move docker-compose.yml file to host
+  ansible.builtin.template:
+    src: "podcast/docker-compose.yml.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/docker-compose.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+
+- name: docker_host | node-podcast | deploy Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "/{{ ansible_facts['user_id'] }}/"
+    remove_orphans: true
+    files:
+      - docker-compose.yml

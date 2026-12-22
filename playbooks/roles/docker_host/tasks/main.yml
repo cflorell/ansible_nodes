@@ -77,6 +77,11 @@
       ansible.builtin.import_tasks: nodes/media2.yml
       when: inventory_hostname == "media2"
 
+    - name: Node podcast
+      tags: node-podcast
+      ansible.builtin.import_tasks: nodes/podcast.yml
+      when: inventory_hostname == "podcast"
+
     - name: Node llm
       tags: node-llm
       ansible.builtin.import_tasks: nodes/llm.yml

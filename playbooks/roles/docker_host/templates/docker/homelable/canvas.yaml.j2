@@ -43,6 +43,7 @@
 {% set immich_host = hostvars.get('immich', {}).get('ansible_host', 'immich') %}
 {% set media_host = hostvars.get('media', {}).get('ansible_host', 'media') %}
 {% set media2_host = hostvars.get('media2', {}).get('ansible_host', 'media2') %}
+{% set podcast_host = hostvars.get('podcast', {}).get('ansible_host', 'podcast') %}
 {% set llm_host = hostvars.get('llm', {}).get('ansible_host', 'llm') %}
 {% set secrets_host = hostvars.get('secrets', {}).get('ansible_host', 'secrets') %}
 {% set threedprint_host = hostvars.get('3dprint', {}).get('ansible_host', '3dprint') %}
@@ -167,13 +168,15 @@
   checkMethod: tcp
   checkTarget: "{{ proxmox2_host }}:8006"
   notes: >-
-    Proxmox VE node "proxmox2" — hosts Immich and the Home Assistant VM, and
-    runs Jellyfin directly on the host. Checked over TCP/8006 because the API
-    certificate is self-signed.
+    Proxmox VE node "proxmox2" — hosts Immich, the Home Assistant VM and the
+    podcast host. Checked over TCP/8006 because the API certificate is
+    self-signed.
   links:
     - label: immich
       linkType: virtual
     - label: homeassistant
+      linkType: virtual
+    - label: podcast
       linkType: virtual
 {{ service_links('proxmox2') }}
 - nodeType: proxmox
@@ -385,6 +388,23 @@
     :8123. Built by Terraform but deliberately not managed by Ansible, so it
     has no inventory entry and no compose stack here — set
     homelable_homeassistant_ip in secrets.vault to pin its address.
+
+- nodeType: lxc
+  label: podcast
+  nodeIcon: podcast
+  ipAddress: "{{ podcast_host }}"
+  checkMethod: http
+  checkTarget: "http://{{ podcast_host }}:8090"
+  cpuCore: 4
+  ram: 8
+  disk: 24
+  notes: >-
+    LXC 112 on proxmox2. Podcast host: MinusPod ad removal and rpodder sync,
+    LAN only so Android clients sync and download at home and play offline.
+    Episode storage lives on Storage3/podcast.
+  links:
+{{ service_links('podcast') }}
+{{ container_nodes('podcast') }}
 
 # --- proxmox2: services on the hypervisor itself -------------------------
 {{ container_nodes('proxmox2') }}

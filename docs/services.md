@@ -32,6 +32,35 @@ One Hermes container serves two ports:
 Data persists under `/opt/data` via `HERMES_HOME` (config, memory, skills,
 database).
 
+## Podcast services (podcast node)
+
+The `podcast` LXC on proxmox2 runs MinusPod and rpodder (`--tags node-podcast`).
+Both services are LAN-only: Android clients sync and download episodes while on
+the LAN and play the downloaded files offline.
+
+- MinusPod (`ttlequals0/minuspod:cpu`) removes ads, stores the rewritten feeds
+  and serves the processed audio on port 8090. `BASE_URL` is set to the node's
+  LAN address so generated feed URLs stay on the LAN.
+- rpodder (`ghcr.io/thekoma/rpodder`) stores subscriptions and episode progress
+  on port 3005. `RPODDER_ALLOW_PRIVATE_FEEDS=true` is required because it fetches
+  the LAN-only MinusPod feeds. Audio analysis is disabled because MinusPod
+  handles ad removal.
+
+Provider keys, models, the master passphrase and the gPodder sync target are
+configured in the MinusPod web UI. Create the rpodder admin user after the first
+deploy:
+
+```bash
+docker compose exec rpodder rpodder user create <username> <password> --admin
+```
+
+Data persists under `/root/minuspod/data` and `/root/rpodder/data`, with
+MinusPod's per-podcast feeds and episode audio bound from Storage3's `podcast`
+directory to `/app/data/podcasts` inside MinusPod. The podcast LXC is an NFS
+client, so its IP must be listed in `nfs_server_export_clients` in
+`secrets.sops.yaml` and proxmox1's NFS exports re-exported before the first
+deploy.
+
 ## 3D printing services (3dprint node)
 
 The `3dprint` LXC on proxmox1 runs Cura and Manyfold (`--tags node-3dprint`).

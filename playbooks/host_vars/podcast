@@ -1,0 +1,54 @@
+---
+nfs_client: true
+nfs_server: false
+
+docker: true
+
+# Service registry — consumed by the gatus/homepage/homelable-canvas templates
+# on the docker host. Schema documented in host_vars/docker.
+services:
+  - name: minuspod
+    port: 8090
+    check: http
+    path: /api/v1/health
+    canvas:
+      icon: podcast
+      notes: >-
+        MinusPod — self-hosted podcast ad remover, CPU image. LAN only;
+        Android clients sync and download on the LAN and play offline.
+    homepage:
+      name: MinusPod
+      group: Multimedia
+      icon: mdi:podcast
+      description: Podcast ad remover
+      extra:
+        proxmoxNode: proxmox2
+        proxmoxVMID: 112
+        proxmoxType: lxc
+
+  - name: rpodder
+    port: 3005
+    check: http
+    path: /health
+    canvas:
+      icon: book
+      notes: >-
+        rpodder — gPodder-compatible podcast subscription and progress sync
+        server (LAN only).
+    homepage:
+      name: rpodder
+      group: Multimedia
+      icon: mdi:sync
+      description: Podcast sync server
+      extra:
+        proxmoxNode: proxmox2
+        proxmoxVMID: 112
+        proxmoxType: lxc
+
+  - name: promtail
+    check: none
+    canvas:
+      label: promtail (podcast)
+      icon: upload
+      notes: >-
+        Ships this host's container logs to Loki.

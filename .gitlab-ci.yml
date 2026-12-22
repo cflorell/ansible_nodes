@@ -268,8 +268,6 @@ ansible_check:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      allow_failure: true
     - if: $CI_COMMIT_BRANCH == "main"
       allow_failure: true
   script:
