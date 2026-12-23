@@ -7,6 +7,10 @@
   loop:
     - path: hermes
       mode: "0700"
+    # Holds the Ansible-rendered Hindsight provider config; the plugin reads
+    # it at provider initialize, so it is closed to other host users.
+    - path: hermes/hindsight
+      mode: "0700"
     # Must stay traversable by the postgres user. The official postgres 18+
     # image creates and chowns its own versioned PGDATA subdirectory under this
     # mount; a root-only 0700 parent makes that subdirectory unreachable.
@@ -77,6 +81,20 @@
     mode: "0644"
     modification_time: preserve
     access_time: preserve
+
+# Without this file the Hermes Hindsight plugin falls back to cloud mode
+# against the public API, so a freshly provisioned host would activate the
+# provider pointed at the wrong backend. The provider reads it at session
+# initialize, so it is templated without a container restart. The API key is
+# not rendered here: the plugin reads HINDSIGHT_API_KEY from the
+# hand-managed /opt/data/.env.
+- name: docker_host | node-llm | Move Hermes Hindsight provider config to host
+  ansible.builtin.template:
+    src: "llm/hermes/hindsight/config.json.j2"
+    dest: "/{{ ansible_facts['user_id'] }}/hermes/hindsight/config.json"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
 
 - name: docker_host | node-llm | move docker-compose.yml file to host
   ansible.builtin.template:

@@ -15,6 +15,14 @@ hermes_container_gid: 10000
 hindsight_port: 8888
 hindsight_ui_port: 9999
 
+# Hermes' Hindsight memory-provider settings, rendered to
+# hermes/hindsight/config.json. The API key is not part of this: the plugin
+# falls back to HINDSIGHT_API_KEY in the hand-managed /opt/data/.env.
+# api_url uses the Compose service name and container port, not the host port.
+hermes_hindsight_api_url: "http://hindsight:8888"
+hermes_hindsight_bank_id: hermes
+hermes_hindsight_recall_budget: mid
+
 # SearXNG builds absolute URLs (opensearch, images, result links) from this.
 searxng_base_url: "http://{{ ansible_host }}:{{ searxng_port }}/"
 
