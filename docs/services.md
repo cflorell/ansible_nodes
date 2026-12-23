@@ -14,11 +14,17 @@ their normal group; `post_tasks.yml` skips them (`hosts: all:!atomic`).
 
 ## LLM services (llm node)
 
-The `llm` LXC on proxmox1 runs Open WebUI, SearXNG, and Hermes Agent
-(`--tags node-llm`). Model providers and defaults are configured in each
-service GUI and are not Ansible-managed. Hermes uses its dashboard or CLI;
-Open WebUI uses its admin settings. The services use OpenCode Go instead of a
-local llama.cpp server, so they do not depend on `christoffer-desktop`.
+The `llm` LXC on proxmox2 runs Open
+WebUI, SearXNG, Hermes Agent, and Hindsight (`--tags node-llm`). Model providers
+and defaults for Open WebUI and Hermes are configured in each service GUI and
+are not Ansible-managed. Hermes uses its dashboard or CLI; Open WebUI uses its
+admin settings. The services use OpenCode Go instead of a local llama.cpp
+server, so they do not depend on `christoffer-desktop`.
+
+Hindsight provides shared long-term memory on port 8888 (API and MCP) and 9999
+(control plane). API and MCP endpoints use the built-in API-key tenant
+extension; the control plane has its own access key and uses the API key
+upstream.
 
 One Hermes container serves two ports:
 
@@ -94,7 +100,11 @@ Restic targets are one per Proxmox1 storage disk, plus SFTP targets on Proxmox2
 and Proxmox3 (`/var/backups/restic`). Set `backrest_restic_password` in
 `secrets.sops.yaml`; every repository uses it, so keep a copy outside the
 homelab. Backrest's SSH key at `/root/backrest/ssh/id_ed25519` is authorized on
-`secrets`, `proxmox2`, and `proxmox3` by the `node-docker` tasks.
+`secrets`, `llm`, `proxmox2`, and `proxmox3` by the `node-docker` tasks.
+
+The `hindsight` plan runs `pg_dump` on `llm` at 02:30, stages it inside Backrest,
+and copies snapshots to every configured repository like the Vaultwarden plan.
+Restore procedure is in [operations.md](operations.md#hindsight-memory).
 
 ## Monitoring and service registry
 

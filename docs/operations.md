@@ -55,6 +55,65 @@ ansible-playbook playbooks/playbook.yml --limit media,docker --tags node-media
 Include `prometheus-grafana` when `node_exporter` targets change. Use
 `--skip-tags monitoring-sync` to deploy without touching the hub.
 
+## Hindsight memory
+
+Hindsight runs on the `llm` host next to Open WebUI and Hermes. Its PostgreSQL
+database stores all memories, knowledge-bank passages, embeddings, and uploaded
+files on the LXC disk.
+
+1. Add `hindsight_db_password`, `hindsight_api_key`,
+   `hindsight_control_plane_access_key`, and `hindsight_llm_api_key` to
+   `secrets.sops.yaml`. Generate the three local values with
+   `openssl rand -hex 32`; the LLM key is an OpenCode Go API key.
+
+```bash
+ansible-playbook playbooks/playbook.yml --limit llm,docker --tags node-llm,node-docker
+```
+
+   The Control Plane exposes the LLM check under a bank's **Actions -> Health**
+   menu. The model itself is server configuration, not a per-bank UI setting;
+   change `HINDSIGHT_API_LLM_MODEL` in the `llm` Compose template and redeploy
+   to change it.
+
+2Connect Hermes on the `llm` host. The plugin and config live in the
+   hand-managed `/opt/data` tree, so this is not Ansible-managed:
+
+```bash
+docker compose -f /root/docker-compose.yml exec -e HERMES_HOME=/opt/data hermes /opt/hermes/bin/hermes plugins install hindsight
+docker compose -f /root/docker-compose.yml exec -it -e HERMES_HOME=/opt/data hermes /opt/hermes/bin/hermes memory setup
+```
+
+Choose `local_external`, API URL `http://hindsight:8888`, the
+`hindsight_api_key` value, and bank `hermes`. Restart Hermes after setup:
+`docker compose -f /root/docker-compose.yml restart hermes`.
+
+3. Connect coding agents on workstations. Run
+   `npx @vectorize-io/hindsight-coding-agents install opencode`, choose
+   self-hosted, and use `http://<llm-address>:8888` with the API key. Restrict
+   memory to opted-in repositories (`optInOnly`) or require a git repository
+   (`requireGitRepo`), and never wire `router_config` or `private/secrets`.
+
+4. Connect Open WebUI through its admin GUI: add an MCP server at
+   `http://hindsight:8888/mcp/<bank>/` with an
+   `Authorization: Bearer <hindsight_api_key>` header, or install an automatic
+   memory filter. Start with a single opt-in bank before enabling memory for
+   every chat.
+
+The control plane is at `http://<llm-address>:9999/` and asks for
+`hindsight_control_plane_access_key`. Knowledge banks are text-only because the
+RAM-saving text embedder is enabled.
+
+Backrest backs up Hindsight daily at 02:30 and copies the snapshot to the
+secondary repositories. To restore, stop Hindsight, restore the
+`hindsight.sql` file from a Backrest snapshot, load it into PostgreSQL, and
+start Hindsight:
+
+```bash
+docker compose -f /root/docker-compose.yml stop hindsight
+docker compose -f /root/docker-compose.yml exec -T hindsight-postgres psql -U hindsight -d hindsight < hindsight.sql
+docker compose -f /root/docker-compose.yml start hindsight
+```
+
 ## Runners
 
 The `runner` role registers a GitLab shell runner for nested-KVM jobs

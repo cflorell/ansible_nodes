@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+staging="/staging/hindsight"
+
+rm -rf "$staging"
+mkdir -p "$staging"
+
+# pg_dump gives a consistent snapshot without stopping Hindsight. Stream the
+# dump from the llm host into Backrest's staging directory; restic handles
+# compression and deduplication.
+ssh -o BatchMode=yes llm \
+  'docker compose -f /root/docker-compose.yml exec -T hindsight-postgres pg_dump -U hindsight -d hindsight --clean --if-exists' \
+  > "$staging/hindsight.sql"

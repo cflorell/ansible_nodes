@@ -130,9 +130,11 @@ backrest_remote_repos:
     uri: "sftp:proxmox3:/var/backups/restic"
 backrest_ssh_targets:
   - secrets
+  - llm
   - proxmox2
   - proxmox3
 backrest_vaultwarden_schedule: "0 2 * * *"
+backrest_hindsight_schedule: "30 2 * * *"
 
 # Service registry — one entry per container in this host's compose stack.
 # The gatus, homepage and homelable-canvas templates on the docker host are

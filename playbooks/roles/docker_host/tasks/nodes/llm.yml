@@ -7,6 +7,13 @@
   loop:
     - path: hermes
       mode: "0700"
+    # Must stay traversable by the postgres user. The official postgres 18+
+    # image creates and chowns its own versioned PGDATA subdirectory under this
+    # mount; a root-only 0700 parent makes that subdirectory unreachable.
+    - path: hindsight
+      mode: "0755"
+    - path: hindsight/postgres
+      mode: "0755"
     - path: open-webui
       mode: "0755"
     - path: promtail

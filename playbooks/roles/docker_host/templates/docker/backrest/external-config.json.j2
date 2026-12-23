@@ -96,6 +96,67 @@
           }
         }
       ]
+    },
+    {
+      "id": "hindsight",
+      "repo": "{{ backrest_primary_repo_id }}",
+      "paths": [
+        "/staging/hindsight"
+      ],
+      "schedule": {
+        "cron": "{{ backrest_hindsight_schedule }}",
+        "clock": "CLOCK_LOCAL"
+      },
+      "retention": {
+        "policyTimeBucketed": {
+          "daily": 7,
+          "weekly": 4,
+          "monthly": 6
+        }
+      },
+      "hooks": [
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_START"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/prepare-hindsight.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_SUCCESS"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/copy-hindsight.sh {% raw %}{{ .SnapshotId }}{% endraw %}"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_ERROR",
+            "CONDITION_SNAPSHOT_WARNING",
+            "CONDITION_SNAPSHOT_END"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionCommand": {
+            "command": "/scripts/cleanup-hindsight.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_ANY_ERROR",
+            "CONDITION_SNAPSHOT_WARNING"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionTelegram": {
+            "botToken": "${TELEGRAM_BOT_TOKEN}",
+            "chatId": "{{ telegram_chat_id }}",
+            "template": "Backrest Hindsight backup: {% raw %}{{ .Summary }}{% endraw %}"
+          }
+        }
+      ]
     }
   ]
 }

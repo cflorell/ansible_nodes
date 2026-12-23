@@ -302,10 +302,10 @@
   checkMethod: http
   checkTarget: "http://{{ llm_host }}:8080"
   cpuCore: 4
-  ram: 4
-  disk: 32
+  ram: 8
+  disk: 48
   notes: >-
-    LXC 109 on proxmox1. LLM frontend.
+    LXC 109 on proxmox2. LLM frontend, agent runtime and memory.
   links:
 {{ service_links('llm') }}
 {{ container_nodes('llm') }}

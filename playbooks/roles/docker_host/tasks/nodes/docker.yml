@@ -362,6 +362,9 @@
     - prepare-vaultwarden.sh
     - copy-vaultwarden.sh
     - cleanup-vaultwarden.sh
+    - prepare-hindsight.sh
+    - copy-hindsight.sh
+    - cleanup-hindsight.sh
 
 - name: docker_host | node-docker | Validate Backrest external config
   ansible.builtin.command:

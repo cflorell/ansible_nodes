@@ -1,0 +1,51 @@
+#!/bin/bash
+{% set backrest_repos = [] %}
+{% for repo in backrest_local_repos %}
+{% set _ = backrest_repos.append({'id': repo.id, 'uri': repo.container_path}) %}
+{% endfor %}
+{% for repo in backrest_remote_repos %}
+{% set _ = backrest_repos.append({'id': repo.id, 'uri': repo.uri}) %}
+{% endfor %}
+{% set primary_repo = (backrest_repos | selectattr('id', 'equalto', backrest_primary_repo_id) | first) %}
+set -euo pipefail
+
+snapshot_id="${1:?snapshot id required}"
+primary="{{ primary_repo.uri }}"
+staging="/staging/hindsight"
+secondary_repos=(
+{% for repo in backrest_repos if repo.id != backrest_primary_repo_id %}
+  "{{ repo.uri }}"
+{% endfor %}
+)
+
+notify_failure() {
+  if [[ -n "${TELEGRAM_BOT_TOKEN:-}" && -n "${TELEGRAM_CHAT_ID:-}" ]]; then
+    curl -fsS -m 10 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+      --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+      --data-urlencode "text=Backrest: copying Hindsight snapshot ${snapshot_id} failed" \
+      >/dev/null || true
+  fi
+}
+
+cleanup() {
+  rm -rf "$staging"
+}
+trap cleanup EXIT
+
+failed=0
+for dest in "${secondary_repos[@]}"; do
+  echo "Copying snapshot ${snapshot_id} to ${dest}"
+  if ! RESTIC_FROM_PASSWORD="$RESTIC_PASSWORD" \
+      restic -r "$dest" copy --from-repo "$primary" "$snapshot_id"; then
+    echo "Failed to copy snapshot to ${dest}" >&2
+    failed=1
+    continue
+  fi
+  restic -r "$dest" forget --tag plan:hindsight \
+    --keep-daily 7 --keep-weekly 4 --keep-monthly 6 || failed=1
+done
+
+if (( failed != 0 )); then
+  notify_failure
+  exit 1
+fi

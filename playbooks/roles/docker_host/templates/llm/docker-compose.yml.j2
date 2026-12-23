@@ -24,10 +24,6 @@ services:
       # in its database, so Ansible does not manage OPENAI_* or Ollama settings.
       - WEBUI_URL=http://{{ ansible_host }}:{{ open_webui_port }}
       - WEBUI_SECRET_KEY={{ openwebui_secret_key }}
-      # Web search through the SearXNG next to it, over the compose network.
-      # These are PersistentConfig settings: Open WebUI copies them into its
-      # database on first start, after which the admin UI is authoritative and
-      # changing them here has no effect.
       - ENABLE_WEB_SEARCH=true
       - WEB_SEARCH_ENGINE=searxng
       - SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
@@ -38,8 +34,6 @@ services:
     image: docker.io/nousresearch/hermes-agent:v2026.9.24
     container_name: hermes
     restart: unless-stopped
-    # Without this the image starts its interactive TUI, which finds stdin is
-    # not a terminal, exits 0 and leaves the container restarting forever.
     command: gateway run
     ports:
       - "{{ hermes_port }}:8642"
@@ -52,22 +46,13 @@ services:
       - ./hermes/s6/hermes-webui:/etc/s6-overlay/s6-rc.d/hermes-webui:ro
       - ./hermes/s6/user-contents/hermes-webui:/etc/s6-overlay/s6-rc.d/user/contents.d/hermes-webui:ro
     environment:
-      # OpenAI-compatible API server, the interface Open WebUI talks to.
-      # API_SERVER_HOST is required: without it the server binds loopback
-      # inside the container and the published port reaches nothing.
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_KEY={{ hermes_api_server_key }}
-      # Built-in web dashboard, a supervised s6 service in the same container.
-      # It refuses to bind anything but loopback until an auth provider is
-      # registered, so the credentials below are what make it reachable on the
-      # LAN at all. The secret keeps sessions valid across restarts.
       - HERMES_DASHBOARD=1
       - HERMES_DASHBOARD_BASIC_AUTH_USERNAME={{ hermes_dashboard_username }}
       - HERMES_DASHBOARD_BASIC_AUTH_PASSWORD={{ hermes_dashboard_password }}
       - HERMES_DASHBOARD_BASIC_AUTH_SECRET={{ hermes_dashboard_secret }}
-      # The WebUI's own s6 service sets this too, but keep it here as well so
-      # a manual `./ctl.sh start` inside the container binds the same address.
       - HERMES_WEBUI_HOST=0.0.0.0
       # Hermes is an agent with a shell tool. Commands run inside this
       # container, which is given no docker socket and no host bind mounts
@@ -79,10 +64,58 @@ services:
       - TERMINAL_CWD=/opt/data/workspace
       - TERMINAL_TIMEOUT=60
       - TERMINAL_LIFETIME_SECONDS=300
-      # No SUDO_PASSWORD is set, so the shell tool cannot escalate inside the
-      # container either.
       - GATEWAY_ALLOW_ALL_USERS=false
       - CONTEXT_COMPRESSION_ENABLED=true
+
+  hindsight:
+    image: images.hindsight.ai/hindsight:1.4.1
+    container_name: hindsight
+    restart: unless-stopped
+    stop_grace_period: 75s
+    depends_on:
+      hindsight-postgres:
+        condition: service_healthy
+    ports:
+      - "{{ hindsight_port }}:8888"
+      - "{{ hindsight_ui_port }}:9999"
+    environment:
+      - HINDSIGHT_API_DATABASE_URL=postgresql://hindsight:{{ hindsight_db_password }}@hindsight-postgres:5432/hindsight
+      - HINDSIGHT_API_LLM_PROVIDER=opencode-go
+      - HINDSIGHT_API_LLM_API_KEY={{ hindsight_llm_api_key }}
+      - HINDSIGHT_API_LLM_MODEL=deepseek-v4.1-flash
+      - HINDSIGHT_API_LLM_MAX_CONCURRENT=2
+      - HINDSIGHT_API_ENABLE_BANK_LLM_HEALTH=true
+      - HINDSIGHT_API_WORKER_ID=hindsight-llm
+      - HINDSIGHT_API_KB_EMBEDDINGS_PROVIDER=text
+      # Built-in bearer-token authentication for the API and MCP endpoints.
+      - HINDSIGHT_API_TENANT_EXTENSION=hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
+      - HINDSIGHT_API_TENANT_API_KEY={{ hindsight_api_key }}
+      - HINDSIGHT_CP_DATAPLANE_API_URL=http://localhost:8888
+      - HINDSIGHT_CP_DATAPLANE_API_KEY={{ hindsight_api_key }}
+      - HINDSIGHT_CP_ACCESS_KEY={{ hindsight_control_plane_access_key }}
+    healthcheck:
+      test: ["CMD", "python3", "-m", "hindsight_api.http_probe", "http://localhost:8888/health", "5"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  hindsight-postgres:
+    image: pgvector/pgvector:pg18
+    container_name: hindsight-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=hindsight
+      - POSTGRES_PASSWORD={{ hindsight_db_password }}
+      - POSTGRES_DB=hindsight
+    volumes:
+      - ./hindsight/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hindsight -d hindsight"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   searxng:
     image: docker.io/searxng/searxng:2026.8.1-8892414dc
