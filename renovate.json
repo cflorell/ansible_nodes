@@ -21,6 +21,13 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["binhex/arch-qbittorrentvpn"],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)-(?<revision>\\d+)$"
+    },
+    {
+      "description": "Keep media2's Paperless-ngx database on PostgreSQL 18.x: paperless-ngx 3.6.x ships and supports postgres:18, and a PG major bump needs pg_upgrade with older data dirs before the app will start (postgres 18+ images refuse to boot over an old-major cluster). Revisit and raise the bound once Paperless-ngx moves its own compose to 19.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/postgres$/"],
+      "matchFileNames": ["playbooks/roles/docker_host/templates/media2/docker-compose.yml.j2"],
+      "allowedVersions": "<19"
     }
   ],
   "docker-compose": {
