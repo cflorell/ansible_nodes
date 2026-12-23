@@ -1,0 +1,13 @@
+{# Hermes Hindsight memory-provider settings.
+   The plugin reads this at provider initialize, so changes take effect on
+   new sessions. Anything edited through the Hermes UI or `hermes memory
+   setup` lands here and is overwritten by the next converge; change the
+   values in host_vars/llm instead.
+   `apiKey` is intentionally absent: the plugin falls back to
+   HINDSIGHT_API_KEY in the hand-managed /opt/data/.env. #}
+{
+  "mode": "local_external",
+  "api_url": {{ hermes_hindsight_api_url | to_json }},
+  "bank_id": {{ hermes_hindsight_bank_id | to_json }},
+  "recall_budget": {{ hermes_hindsight_recall_budget | to_json }}
+}

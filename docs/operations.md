@@ -75,17 +75,23 @@ ansible-playbook playbooks/playbook.yml --limit llm,docker --tags node-llm,node-
    change `HINDSIGHT_API_LLM_MODEL` in the `llm` Compose template and redeploy
    to change it.
 
-2Connect Hermes on the `llm` host. The plugin and config live in the
-   hand-managed `/opt/data` tree, so this is not Ansible-managed:
+2. Connect Hermes on the `llm` host. The plugin checkout and `/opt/data/.env`
+   live in the hand-managed `/opt/data` tree, so only the plugin install and
+   the API key are manual; the provider settings file
+   (`/opt/data/hindsight/config.json`) is rendered from `host_vars/llm`.
 
 ```bash
 docker compose -f /root/docker-compose.yml exec -e HERMES_HOME=/opt/data hermes /opt/hermes/bin/hermes plugins install hindsight
-docker compose -f /root/docker-compose.yml exec -it -e HERMES_HOME=/opt/data hermes /opt/hermes/bin/hermes memory setup
 ```
 
-Choose `local_external`, API URL `http://hindsight:8888`, the
-`hindsight_api_key` value, and bank `hermes`. Restart Hermes after setup:
-`docker compose -f /root/docker-compose.yml restart hermes`.
+   Add `HINDSIGHT_API_KEY=<hindsight_api_key>` to `/opt/data/.env`; the config
+   template omits `apiKey` and the plugin reads the key from the environment,
+   so no `hermes memory setup` run is needed. Restart Hermes after changing
+   the key: `docker compose -f /root/docker-compose.yml restart hermes`.
+   Provider settings (mode `local_external`, API URL `http://hindsight:8888`,
+   bank `hermes`, recall budget) are Ansible vars `hermes_hindsight_*` in
+   `host_vars/llm` — edit them there, not in the UI or with
+   `hermes memory setup`, which the next converge overwrites.
 
 3. Connect coding agents on workstations. Run
    `npx @vectorize-io/hindsight-coding-agents install opencode`, choose
