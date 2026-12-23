@@ -1,22 +1,4 @@
 services:
-  cura:
-    image: lscr.io/linuxserver/cura:5.14.1
-    container_name: cura
-    restart: unless-stopped
-    environment:
-      - PUID=0
-      - PGID=0
-      - TZ=Europe/Stockholm
-    ports:
-      - "{{ cura_port }}:3000"
-      - "{{ cura_https_port }}:3001"
-    volumes:
-      - ./cura:/config
-      # Users home directory in the container; keeps the shared STL library
-      # browsable from Cura's open/save dialogs.
-      - {{ storage_disks.disk3.path }}/3dprint:/config/stl
-    shm_size: "1gb"
-
   manyfold:
     image: ghcr.io/manyfold3d/manyfold:0.156.0
     container_name: manyfold

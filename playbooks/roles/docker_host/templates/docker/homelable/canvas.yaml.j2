@@ -330,13 +330,13 @@
   nodeIcon: printer
   ipAddress: "{{ threedprint_host }}"
   checkMethod: http
-  checkTarget: "http://{{ threedprint_host }}:3000"
+  checkTarget: "http://{{ threedprint_host }}:3214/health"
   cpuCore: 4
   ram: 4
   disk: 32
   notes: >-
-    LXC 111 on proxmox1. Cura and Manyfold 3D printing services with the STL
-    library on Storage3/3dprint.
+    LXC 111 on proxmox1. Manyfold 3D printing service with the STL library on
+    Storage3/3dprint.
   links:
 {{ service_links('3dprint') }}
 {{ container_nodes('3dprint') }}

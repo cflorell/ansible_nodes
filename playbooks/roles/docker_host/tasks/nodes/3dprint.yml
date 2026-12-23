@@ -5,8 +5,6 @@
     state: directory
     mode: "{{ item.mode }}"
   loop:
-    - path: cura
-      mode: "0755"
     - path: manyfold
       mode: "0755"
     # Must stay traversable by the postgres user. The official postgres 18+
@@ -21,8 +19,7 @@
     - path: promtail
       mode: "0755"
 
-# Shared STL library on Storage3. Cura mounts it under /config/stl and Manyfold
-# as /libraries, so both tools see the same files.
+# Shared STL library on Storage3, mounted by Manyfold as /libraries.
 - name: docker_host | node-3dprint | Create STL library directory on Storage3
   ansible.builtin.file:
     path: "{{ storage_disks.disk3.path }}/3dprint"

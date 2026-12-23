@@ -69,17 +69,12 @@ deploy.
 
 ## 3D printing services (3dprint node)
 
-The `3dprint` LXC on proxmox1 runs Cura and Manyfold (`--tags node-3dprint`).
+The `3dprint` LXC on proxmox1 runs Manyfold (`--tags node-3dprint`).
 It mounts the NFS shares (`nfs_client: true`) and keeps the STL library on
-`/mnt/Storage3/3dprint` (created by `nodes/3dprint.yml`), shared by both tools:
+`/mnt/Storage3/3dprint` (created by `nodes/3dprint.yml`):
 
-- Cura (`lscr.io/linuxserver/cura`): Selkies browser stream of the UltiMaker
-  Cura desktop app. HTTP on 3000 is for the proxy and health checks; browsers
-  use HTTPS on 3001 (self-signed certificate). The STL directory is mounted at
-  `/config/stl` inside the user's home directory. Cura stores its settings in
-  `./cura`.
 - Manyfold (`ghcr.io/manyfold3d/manyfold`) with PostgreSQL and Redis: scans
-  `/libraries` (the same Storage3/3dprint directory) and serves HTTP on 3214
+  `/libraries` (the Storage3/3dprint directory) and serves HTTP on 3214
   with an unauthenticated `/health` endpoint. Add `/libraries` as a library in
   the Manyfold admin UI after first start; plugins persist in
   `./manyfold/plugins`.
