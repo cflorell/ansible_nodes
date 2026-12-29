@@ -120,6 +120,28 @@ docker compose -f /root/docker-compose.yml exec -T hindsight-postgres psql -U hi
 docker compose -f /root/docker-compose.yml start hindsight
 ```
 
+## Paperless backups
+
+Backrest backs up Paperless on `media2` daily at 01:00. The prepare hook stops
+the `webserver` container briefly, dumps PostgreSQL to `paperless.sql`, copies
+`paperless/data` and `paperless/media`, and restarts `webserver`. PostgreSQL
+data and Redis are not copied directly. Snapshots are copied to the secondary
+repositories with daily, weekly, monthly, and ten-year retention.
+
+To restore, extract `paperless.sql`, `paperless/data`, and `paperless/media`
+from a Backrest snapshot to `/root/paperless-restore` on `media2`, then:
+
+```bash
+docker compose -f /root/docker-compose.yml stop webserver broker
+docker compose -f /root/docker-compose.yml up -d db
+docker compose -f /root/docker-compose.yml exec -T db \
+  psql -v ON_ERROR_STOP=1 -U paperless -d paperless < /root/paperless-restore/paperless.sql
+rm -rf /root/paperless/data /root/paperless/media
+cp -a /root/paperless-restore/paperless/data /root/paperless/data
+cp -a /root/paperless-restore/paperless/media /root/paperless/media
+docker compose -f /root/docker-compose.yml start broker webserver
+```
+
 ## Runners
 
 The `runner` role registers a GitLab shell runner for nested-KVM jobs

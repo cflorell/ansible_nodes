@@ -365,6 +365,9 @@
     - prepare-hindsight.sh
     - copy-hindsight.sh
     - cleanup-hindsight.sh
+    - prepare-paperless.sh
+    - copy-paperless.sh
+    - cleanup-paperless.sh
 
 - name: docker_host | node-docker | Validate Backrest external config
   ansible.builtin.command:

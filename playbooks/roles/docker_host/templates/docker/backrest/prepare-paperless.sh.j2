@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+
+staging="/staging/paperless"
+
+rm -rf "$staging"
+mkdir -p "$staging"
+
+# Pause the Paperless application container while taking a consistent database
+# dump and filesystem copy. PostgreSQL stays up for pg_dump; the webserver
+# container also hosts the consumer and task workers.
+ssh -o BatchMode=yes media2 bash -s <<'REMOTE' | tar -C "$staging" -xf -
+set -euo pipefail
+
+cleanup() {
+  rm -f /root/.paperless-backup.sql
+  docker compose -f /root/docker-compose.yml start webserver >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker compose -f /root/docker-compose.yml stop webserver >/dev/null 2>&1
+
+docker compose -f /root/docker-compose.yml exec -T db \
+  pg_dump -U paperless -d paperless --clean --if-exists \
+  > /root/.paperless-backup.sql
+
+# pgdata and Redis are not copied; the database is restored from the dump.
+tar -C /root -cf - .paperless-backup.sql paperless/data paperless/media
+REMOTE
+
+mv "$staging/.paperless-backup.sql" "$staging/paperless.sql"

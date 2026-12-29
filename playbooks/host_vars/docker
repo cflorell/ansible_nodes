@@ -101,9 +101,9 @@ caddy_duckdns_host: "{{ duckdns_domain }}"
 homeassistant_host: 192.168.2.75
 
 # Central Backrest/restic backups. Each destination is an independent restic
-# repository; the Vaultwarden plan writes to the primary repo and copies the
-# new snapshot to every other repo. Proxmox1's disks are already NFS-mounted on
-# this host; proxmox2/3 are reached as restic SFTP backends over SSH.
+# repository; plans write to the primary repo and copy each new snapshot to
+# every other repo. Proxmox1's disks are already NFS-mounted on this host;
+# proxmox2/3 are reached as restic SFTP backends over SSH.
 backrest_image: "ghcr.io/garethgeorge/backrest:v1.15.1"
 backrest_primary_repo_id: proxmox1-storage1
 backrest_local_repos:
@@ -131,10 +131,12 @@ backrest_remote_repos:
 backrest_ssh_targets:
   - secrets
   - llm
+  - media2
   - proxmox2
   - proxmox3
 backrest_vaultwarden_schedule: "0 2 * * *"
 backrest_hindsight_schedule: "30 2 * * *"
+backrest_paperless_schedule: "0 1 * * *"
 
 # Service registry — one entry per container in this host's compose stack.
 # The gatus, homepage and homelable-canvas templates on the docker host are

@@ -157,6 +157,68 @@
           }
         }
       ]
+    },
+    {
+      "id": "paperless",
+      "repo": "{{ backrest_primary_repo_id }}",
+      "paths": [
+        "/staging/paperless"
+      ],
+      "schedule": {
+        "cron": "{{ backrest_paperless_schedule }}",
+        "clock": "CLOCK_LOCAL"
+      },
+      "retention": {
+        "policyTimeBucketed": {
+          "daily": 7,
+          "weekly": 4,
+          "monthly": 6,
+          "yearly": 10
+        }
+      },
+      "hooks": [
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_START"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/prepare-paperless.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_SUCCESS"
+          ],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "/scripts/copy-paperless.sh {% raw %}{{ .SnapshotId }}{% endraw %}"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_SNAPSHOT_ERROR",
+            "CONDITION_SNAPSHOT_WARNING",
+            "CONDITION_SNAPSHOT_END"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionCommand": {
+            "command": "/scripts/cleanup-paperless.sh"
+          }
+        },
+        {
+          "conditions": [
+            "CONDITION_ANY_ERROR",
+            "CONDITION_SNAPSHOT_WARNING"
+          ],
+          "onError": "ON_ERROR_IGNORE",
+          "actionTelegram": {
+            "botToken": "${TELEGRAM_BOT_TOKEN}",
+            "chatId": "{{ telegram_chat_id }}",
+            "template": "Backrest Paperless backup: {% raw %}{{ .Summary }}{% endraw %}"
+          }
+        }
+      ]
     }
   ]
 }

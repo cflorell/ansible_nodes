@@ -44,9 +44,17 @@ services:
     environment:
       PAPERLESS_REDIS: redis://broker:6379
       PAPERLESS_DBHOST: db
-      # Required by paperless-ngx 3.x. Without it Django raises
-      # ImproperlyConfigured("PAPERLESS_SECRET_KEY is not set") and the
-      # container crash-loops (the check stage then reports the stack changed).
+      PAPERLESS_TIME_ZONE: "Europe/Stockholm"
+      PAPERLESS_DATE_LANGUAGE: "sv+en"
+      PAPERLESS_SEARCH_LANGUAGE: "sv"
+      PAPERLESS_FILENAME_FORMAT: "{% raw %}{{ created_year }}-{{ doc_pk }}-{{ title }}{% endraw %}"
+      PAPERLESS_AUDIT_LOG_ENABLED: "true"
+      PAPERLESS_OCR_LANGUAGE: "swe+eng"
+      PAPERLESS_OCR_LANGUAGES: "swe"
+      PAPERLESS_OCR_MODE: "auto"
+      PAPERLESS_ARCHIVE_FILE_GENERATION: "auto"
+      PAPERLESS_ADMIN_USER: "{{ paperless_username }}"
+      PAPERLESS_ADMIN_PASSWORD: "{{ paperless_password }}"
       PAPERLESS_SECRET_KEY: "{{ paperless_secret_key }}"
 
   # RomM

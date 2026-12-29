@@ -95,12 +95,14 @@ Restic targets are one per Proxmox1 storage disk, plus SFTP targets on Proxmox2
 and Proxmox3 (`/var/backups/restic`). Set `backrest_restic_password` in
 `secrets.sops.yaml`; every repository uses it, so keep a copy outside the
 homelab. Backrest's SSH key at `/root/backrest/ssh/id_ed25519` is authorized on
-`secrets`, `llm`, `proxmox2`, and `proxmox3` by the `node-docker` tasks.
+`secrets`, `llm`, `media2`, `proxmox2`, and `proxmox3` by the `node-docker`
+tasks.
 
 The `hindsight` plan runs `pg_dump` on `llm` at 02:30, stages it inside Backrest,
 and copies snapshots to every configured repository like the Vaultwarden plan.
-Restore procedure is in [operations.md](operations.md#hindsight-memory).
-
+The `paperless` plan runs at 01:00, stops the Paperless webserver on `media2`
+briefly, takes a PostgreSQL dump plus a copy of `paperless/data` and
+`paperless/media`, and restarts the webserver.
 ## Monitoring and service registry
 
 Gatus endpoints, Homepage tiles, Homelable canvases, whats-up-docker watchers,
