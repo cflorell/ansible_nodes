@@ -14,15 +14,15 @@ set -euo pipefail
 
 cleanup() {
   rm -f /root/.paperless-backup.sql
-  docker compose -f /root/docker-compose.yml start webserver >/dev/null 2>&1 || true
+  docker compose -f /root/docker-compose.yml start webserver </dev/null >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-docker compose -f /root/docker-compose.yml stop webserver >/dev/null 2>&1
+docker compose -f /root/docker-compose.yml stop webserver </dev/null >/dev/null 2>&1
 
 docker compose -f /root/docker-compose.yml exec -T db \
   pg_dump -U paperless -d paperless --clean --if-exists \
-  > /root/.paperless-backup.sql
+  </dev/null > /root/.paperless-backup.sql
 
 # pgdata and Redis are not copied; the database is restored from the dump.
 tar -C /root -cf - .paperless-backup.sql paperless/data paperless/media
