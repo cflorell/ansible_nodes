@@ -10,7 +10,7 @@ services:
     command: -config.file=/etc/promtail/promtail-config.yml
 
   minuspod:
-    image: ttlequals0/minuspod:2.107.5-cpu
+    image: ttlequals0/minuspod:2.107.6-cpu
     container_name: minuspod
     restart: unless-stopped
     stop_grace_period: 360s
