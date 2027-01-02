@@ -86,6 +86,13 @@ Recordings and clips live under `/mnt/Storage5/frigate` on proxmox1, the disk de
 database. Default retention is 3 days continuous, 7 days motion, 30 days
 alerts, and 14 days detections. Recordings are excluded from Backrest.
 
+Motion and object filter masks are drawn in the Frigate UI under Settings >
+Camera configuration > Masks / Zones, then copied into per-camera
+`motion_masks` or `object_masks` lists in `host_vars/frigate`. The UI writes
+the config file directly, which the next Ansible run overwrites, so the
+host_vars copy is the source of truth. Use zones with `required_zones` to
+limit alerts to an area rather than masking large parts of the frame.
+
 The UI is LAN-only behind Caddy at `frigate.<domain>` (`lan_only: true`,
 `insecure_skip_verify: true`).
 

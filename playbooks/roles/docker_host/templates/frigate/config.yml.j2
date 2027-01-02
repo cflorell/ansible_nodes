@@ -92,6 +92,30 @@ cameras:
     detect:
       enabled: true
       fps: {{ camera.detect_fps | default(frigate_detect_fps) }}
+{% if camera.motion_masks | default([]) | length > 0 %}
+    motion:
+      mask:
+{% for mask in camera.motion_masks %}
+        {{ mask.name }}:
+          friendly_name: "{{ mask.friendly_name | default(mask.name) }}"
+          enabled: {{ mask.enabled | default(true) | lower }}
+          coordinates: "{{ mask.coordinates }}"
+{% endfor %}
+{% endif %}
+{% if camera.object_masks | default({}) | length > 0 %}
+    objects:
+      filters:
+{% for label, masks in camera.object_masks.items() %}
+        {{ label }}:
+          mask:
+{% for mask in masks %}
+            {{ mask.name }}:
+              friendly_name: "{{ mask.friendly_name | default(mask.name) }}"
+              enabled: {{ mask.enabled | default(true) | lower }}
+              coordinates: "{{ mask.coordinates }}"
+{% endfor %}
+{% endfor %}
+{% endif %}
     record:
       enabled: true
     snapshots:

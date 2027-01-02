@@ -27,11 +27,29 @@ frigate_record_detections_days: 14
 # /h264Preview_01_main and /h264Preview_01_sub. The paths are mixed in this
 # install: cameras 1-3 use the older h264 paths, camera 4 the newer paths.
 # Cameras with audio or a Reolink NVR may need a go2rtc HTTP-FLV stream instead.
+#
+# Masks use normalized polygon coordinates from the Frigate UI mask editor
+# (x1,y1,x2,y2,... relative to the detect substream, 0 to 1). A camera entry
+# supports optional lists:
+#   motion_masks:
+#     - name: timestamp
+#       friendly_name: Timestamp
+#       coordinates: "0.800,0.000,1.000,0.000,1.000,0.080,0.800,0.080"
+#   object_masks:
+#     person:
+#       - name: treetop
+#         friendly_name: Treetop false positive
+#         coordinates: "0.000,0.000,0.200,0.000,0.200,0.200,0.000,0.200"
 frigate_cameras:
   - name: camera_1
     host: 192.168.2.51
     main_path: /h264Preview_01_main
     sub_path: /h264Preview_01_sub
+    motion_masks:
+      - name: motion_mask_1
+        friendly_name: Motion Mask 1
+        enabled: true
+        coordinates: "0.245,0.002,0.27,0.107,0.28,0.22,0.22,0.313,0.374,0.991,0,0.998,0,0"
 
   - name: camera_2
     host: 192.168.2.52
@@ -47,6 +65,11 @@ frigate_cameras:
     host: 192.168.2.54
     main_path: /Preview_01_main
     sub_path: /Preview_01_sub
+    motion_masks:
+      - name: motion_mask_1
+        friendly_name: Motion Mask 1
+        enabled: true
+        coordinates: "0.623,0.992,0.538,0.494,0.64,0.003,1,0.003,0.997,0.993"
 
 # Service registry — consumed by the gatus/homepage/homelable-canvas templates
 # on the docker host. Schema documented in host_vars/docker.
@@ -59,7 +82,7 @@ services:
     canvas:
       icon: camera
       notes: >-
-        Frigate NVR — records five Reolink cameras and runs OpenVINO object
+        Frigate NVR — records Reolink cameras and runs OpenVINO object
         detection on the Intel HD Graphics 530. LAN only.
     homepage:
       name: Frigate
