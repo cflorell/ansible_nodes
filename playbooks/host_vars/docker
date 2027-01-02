@@ -76,6 +76,10 @@ caddy_reverse_proxies:
         - "/Users/AuthenticateByName*"
       events: 10
       window: 1m
+  - host: "frigate"
+    upstream: "{{ caddy_upstream_frigate }}"
+    insecure_skip_verify: true
+    lan_only: true
   - host: "registry"
     upstream: "http://registry:5000"
   - host: "vaultwarden"

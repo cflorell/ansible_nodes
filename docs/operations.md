@@ -55,6 +55,40 @@ ansible-playbook playbooks/playbook.yml --limit media,docker --tags node-media
 Include `prometheus-grafana` when `node_exporter` targets change. Use
 `--skip-tags monitoring-sync` to deploy without touching the hub.
 
+## Frigate NVR
+
+The `frigate` LXC on proxmox1 is created by `terraform_nodes/infra/frigate.tf`
+and configured by the `node-frigate` tag. First deployment:
+
+1. Reserve `BC:24:11:46:52:01` in OPNsense DHCP and add an Unbound override for
+   `frigate.<domain>` to the LXC address after it has an address.
+2. Apply the Terraform change in `terraform_nodes/infra` and add the resulting
+   address to the private `inventory/hosts` under `[nodes]`.
+3. Set `frigate_camera_username`, `frigate_camera_password` and a 64+ character
+   `frigate_jwt_secret` in `secrets.sops.yaml`, and set `caddy_upstream_frigate`
+   to the LXC's HTTPS 8971 endpoint.
+4. Replace the five placeholder entries in `playbooks/host_vars/frigate` with
+   the real Reolink names, LAN addresses and RTSP paths.
+5. Run the full playbook for the new node and the monitoring hub so Docker
+   and the base role are installed, and Caddy picks up the Frigate upstream:
+
+   ```bash
+   ansible-playbook playbooks/playbook.yml --limit frigate,docker
+   ```
+
+   Later config-only updates can use `--limit frigate,docker --tags node-frigate`.
+
+6. Read the generated admin password from the container logs, log in on port
+   8971, and change the password in the UI:
+
+   ```bash
+   ssh root@frigate docker compose -f /root/docker-compose.yml logs frigate
+   ```
+
+Camera streams are validated from the Frigate UI and logs. The old BlueIris
+Gatus check stays until the camera cutover is complete, then is removed from
+`templates/docker/gatus/config.yaml.j2`.
+
 ## Hindsight memory
 
 Hindsight runs on the `llm` host next to Open WebUI and Hermes. Its PostgreSQL

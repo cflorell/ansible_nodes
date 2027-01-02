@@ -21,8 +21,7 @@
 {% set addr = hostvars[host].ansible_host %}
 {% for svc in hostvars[host]['services'] | default([]) if svc.homepage is defined %}
 {% set hp = svc.homepage %}
-{% set href = 'http://' ~ addr ~ ':' ~ svc.port ~ '/' %}
-{% set tile = {'icon': hp.icon, 'href': href, 'description': hp.description} %}
+{% set tile = {'icon': hp.icon, 'href': hp.href | default((hp.scheme | default('http')) ~ '://' ~ addr ~ ':' ~ svc.port ~ '/'), 'description': hp.description} %}
 {% if hp.widget is defined %}
 {% set _ = tile.update({'widget': hp.widget | combine({'url': hp.widget.url | default(href)})}) %}
 {% endif %}

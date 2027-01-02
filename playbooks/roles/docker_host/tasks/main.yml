@@ -92,6 +92,11 @@
       ansible.builtin.import_tasks: nodes/3dprint.yml
       when: inventory_hostname == "3dprint"
 
+    - name: Node frigate
+      tags: node-frigate
+      ansible.builtin.import_tasks: nodes/frigate.yml
+      when: inventory_hostname == "frigate"
+
     - name: Node secrets
       tags: node-secrets
       ansible.builtin.import_tasks: nodes/secrets.yml

@@ -1,0 +1,69 @@
+---
+- name: docker_host | node-frigate | Validate Frigate cameras and secrets
+  ansible.builtin.assert:
+    that:
+      - frigate_cameras | default([]) | length > 0
+      - frigate_cameras | rejectattr('host', 'match', '^192\\.0\\.2\\.') | list | length == (frigate_cameras | length)
+      - frigate_camera_username | default('') | length > 0
+      - frigate_camera_password | default('changeme') != 'changeme'
+      - frigate_jwt_secret | default('changeme') != 'changeme'
+      - frigate_jwt_secret | default('') | length >= 64
+    fail_msg: >-
+      Configure real camera names and LAN addresses in
+      playbooks/host_vars/frigate, and set frigate_camera_username,
+      frigate_camera_password and a 64+ character frigate_jwt_secret in
+      playbooks/group_vars/all/secrets.sops.yaml before deploying Frigate.
+
+- name: docker_host | node-frigate | Create service directories
+  ansible.builtin.file:
+    path: "/{{ ansible_facts['user_id'] }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - frigate
+    - frigate/config
+    - promtail
+
+# Recordings live on the dedicated proxmox1 Storage5 disk mounted at
+# /mnt/Storage5. They are excluded from Backrest; only the database/config
+# lives on the LXC. Storage5 is also kept out of the NFS exports.
+- name: docker_host | node-frigate | Create Frigate media directory on Storage5
+  ansible.builtin.file:
+    path: "{{ storage_disks.disk5.path }}/frigate"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: docker_host | node-frigate | Move promtail-config.yml
+  ansible.builtin.template:
+    src: common/promtail-config.yml.j2
+    dest: "/{{ ansible_facts['user_id'] }}/promtail/promtail-config.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+  notify: recreate docker stack
+
+- name: docker_host | node-frigate | Move Frigate config
+  ansible.builtin.template:
+    src: frigate/config.yml.j2
+    dest: "/{{ ansible_facts['user_id'] }}/frigate/config/config.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+  notify: recreate docker stack
+
+- name: docker_host | node-frigate | move docker-compose.yml file to host
+  ansible.builtin.template:
+    src: frigate/docker-compose.yml.j2
+    dest: "/{{ ansible_facts['user_id'] }}/docker-compose.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_id'] }}"
+    mode: "0600"
+
+- name: docker_host | node-frigate | deploy Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "/{{ ansible_facts['user_id'] }}/"
+    remove_orphans: true
+    files:
+      - docker-compose.yml

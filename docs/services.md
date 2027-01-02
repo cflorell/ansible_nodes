@@ -67,6 +67,31 @@ client, so its IP must be listed in `nfs_server_export_clients` in
 `secrets.sops.yaml` and proxmox1's NFS exports re-exported before the first
 deploy.
 
+## Frigate NVR (frigate node)
+
+The `frigate` LXC on proxmox1 runs Frigate (`--tags node-frigate`) and serves
+the authenticated web UI and API on HTTPS port 8971. Detection uses the Intel
+HD Graphics 530 through OpenVINO, with VAAPI for video decode. Terraform passes
+`/dev/dri/card1` and `/dev/dri/renderD128` into the LXC.
+
+Five Reolink cameras are declared in `host_vars/frigate`. The embedded go2rtc
+restreams each camera: the main stream records and the substream is used for
+detection. Camera credentials and `frigate_jwt_secret` live in
+`secrets.sops.yaml`. The node task refuses to deploy while the placeholder
+`192.0.2.x` camera addresses remain, so replace the names, addresses and RTSP
+paths before the first deployment.
+
+Recordings and clips live under `/mnt/Storage5/frigate` on proxmox1, the disk dedicated to Frigate, mounted as
+`/media/frigate`; the LXC root disk holds only configuration and the SQLite
+database. Default retention is 3 days continuous, 7 days motion, 30 days
+alerts, and 14 days detections. Recordings are excluded from Backrest.
+
+The UI is LAN-only behind Caddy at `frigate.<domain>` (`lan_only: true`,
+`insecure_skip_verify: true`), matching the old BlueIris host. Frigate
+generates and prints an admin password on first start; change it under
+Settings > Users after the first login. `frigate_jwt_secret` is passed as
+`FRIGATE_JWT_SECRET`, so sessions survive container recreation.
+
 ## 3D printing services (3dprint node)
 
 The `3dprint` LXC on proxmox1 runs Manyfold (`--tags node-3dprint`).

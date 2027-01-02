@@ -1,0 +1,103 @@
+---
+mqtt:
+  enabled: false
+
+tls:
+  enabled: true
+
+auth:
+  enabled: true
+
+ffmpeg:
+  hwaccel_args: preset-vaapi
+
+detectors:
+  ov:
+    type: openvino
+    device: GPU
+
+# OpenVINO's bundled SSD MobileNet v2 model, matching the Frigate 0.18
+# OpenVINO configuration example.
+model:
+  width: 300
+  height: 300
+  input_tensor: nhwc
+  input_pixel_format: bgr
+  path: /openvino-model/ssdlite_mobilenet_v2.xml
+  labelmap_path: /openvino-model/coco_91cl_bkgr.txt
+
+detect:
+  enabled: true
+  fps: {{ frigate_detect_fps }}
+
+objects:
+  track:
+    - person
+    - car
+    - dog
+    - cat
+
+record:
+  enabled: true
+  continuous:
+    days: {{ frigate_record_continuous_days }}
+  motion:
+    days: {{ frigate_record_motion_days }}
+  alerts:
+    pre_capture: 5
+    post_capture: 10
+    retain:
+      days: {{ frigate_record_alerts_days }}
+      mode: motion
+  detections:
+    pre_capture: 5
+    post_capture: 10
+    retain:
+      days: {{ frigate_record_detections_days }}
+      mode: motion
+
+snapshots:
+  enabled: true
+  timestamp: true
+  bounding_box: true
+  crop: false
+  retain:
+    default: 10
+    objects:
+      person: 30
+
+go2rtc:
+  streams:
+{% for camera in frigate_cameras %}
+    {{ camera.name }}_main:
+      - "rtsp://{{ frigate_camera_username | urlencode }}:{{ frigate_camera_password | urlencode }}@{{ camera.host }}:554{{ camera.main_path | default('/Preview_01_main') }}"
+    {{ camera.name }}_sub:
+      - "rtsp://{{ frigate_camera_username | urlencode }}:{{ frigate_camera_password | urlencode }}@{{ camera.host }}:554{{ camera.sub_path | default('/Preview_01_sub') }}"
+{% endfor %}
+
+cameras:
+{% for camera in frigate_cameras %}
+  {{ camera.name }}:
+    enabled: true
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/{{ camera.name }}_sub
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+        - path: rtsp://127.0.0.1:8554/{{ camera.name }}_main
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+    detect:
+      enabled: true
+      fps: {{ camera.detect_fps | default(frigate_detect_fps) }}
+    record:
+      enabled: true
+    snapshots:
+      enabled: true
+    live:
+      streams:
+        main_stream: {{ camera.name }}_main
+        sub_stream: {{ camera.name }}_sub
+{% endfor %}
