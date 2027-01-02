@@ -18,7 +18,7 @@ frigate_record_motion_days: 7
 frigate_record_alerts_days: 30
 frigate_record_detections_days: 14
 
-# Five Reolink cameras. Replace the placeholder names and documentation-range
+# Reolink cameras. Replace the placeholder names and documentation-range
 # addresses (192.0.2.x) with the real camera names and LAN addresses before
 # deploying. The node-frigate role refuses placeholder addresses.
 #

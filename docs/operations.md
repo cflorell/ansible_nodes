@@ -85,10 +85,7 @@ and configured by the `node-frigate` tag. First deployment:
    ssh root@frigate docker compose -f /root/docker-compose.yml logs frigate
    ```
 
-Camera streams are validated from the Frigate UI and logs. The old BlueIris
-Gatus check stays until the camera cutover is complete, then is removed from
-`templates/docker/gatus/config.yaml.j2`.
-
+Camera streams are validated from the Frigate UI and logs.
 ## Hindsight memory
 
 Hindsight runs on the `llm` host next to Open WebUI and Hermes. Its PostgreSQL
